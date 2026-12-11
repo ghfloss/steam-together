@@ -120,9 +120,15 @@ async function capacity(id){
  new RegExp("\\b("+token+")[\\s-]+player\\s+(?:online\\s+|local\\s+)?(?:co-op|cooperative|multiplayer|pvp)\\b","gi")
  ];
  const matches=patterns.flatMap(re=>[...desc.matchAll(re)].map(m=>({n:nval(m[2]||m[1]),context:desc.slice(Math.max(0,m.index-65),m.index+m[0].length+65).toLowerCase()}))).filter(x=>x.n>=2&&x.n<=128);
+ const invite=new RegExp("\\b(?:invite|play with|team up with|join)\\s+(?:up to\\s+)?("+token+")\\s+other\\s+(?:players|friends|scouts|people)\\b","gi");
+ for(const m of desc.matchAll(invite)){const n=nval(m[1])+1;if(n>=2&&n<=128)matches.push({n,context:desc.slice(Math.max(0,m.index-65),m.index+m[0].length+65).toLowerCase()})}
+ const groupSize=new RegExp("\\b(?:squads?|parties|party|crews?|teams?|groups?|lobbies|lobby)\\s+(?:of|with|for|of up to|with up to)\\s+("+token+")\\s*(?:players|friends|members|people)\\b","gi");
+ const versus=new RegExp("\\b("+token+")\\s*(?:v|vs\\.?|versus)\\s*("+token+")\\b","gi");
+ for(const m of desc.matchAll(groupSize)){const n=nval(m[1]);if(n>=2&&n<=128)matches.push({n,context:desc.slice(Math.max(0,m.index-65),m.index+m[0].length+65).toLowerCase()})}
+ for(const m of desc.matchAll(versus)){const n=Math.max(nval(m[1]),nval(m[2]));if(n>=2&&n<=128)matches.push({n,context:"online competitive team "+desc.slice(Math.max(0,m.index-45),m.index+m[0].length+45).toLowerCase()})}
  const values=[...new Set(matches.map(x=>x.n))];
  const hasLocal=categories.some(x=>[24,37,39,44].includes(x));
- const hasOnline=onlineCoop||onlinePvp;
+ const hasOnline=onlineCoop||onlinePvp||categories.includes(1)||categories.includes(9)||categories.includes(20);
  const assign=(mode,n)=>{if(caps[mode]===undefined)caps[mode]=n;else if(caps[mode]!==n)caps[mode]=null};
  if(multiplayer&&values.length===1){
  const n=values[0];
@@ -185,7 +191,7 @@ export default {async fetch(req,env,ctx){
  if(typeof d.response?.game_count!=="number")throw Error("Biblioteca privada ou indisponível.");
  return json(d.response.games||[]);
  }
- if(p==="/api/capacity"){const id=u.searchParams.get("id");if(!/^\d{1,10}$/.test(id||""))throw Error("AppID inválido.");const key=new Request(u.origin+"/cache/capacity-v3/"+id);const cached=await caches.default.match(key);if(cached)return cached;const data=await capacity(id);const response=Response.json(data,{headers:{"Cache-Control":"public, max-age="+(data.caps?86400:900)}});ctx.waitUntil(caches.default.put(key,response.clone()).catch(()=>{}));return response;}
+ if(p==="/api/capacity"){const id=u.searchParams.get("id");if(!/^\d{1,10}$/.test(id||""))throw Error("AppID inválido.");const key=new Request(u.origin+"/cache/capacity-v4/"+id);const cached=await caches.default.match(key);if(cached)return cached;const data=await capacity(id);const response=Response.json(data,{headers:{"Cache-Control":"public, max-age="+(data.caps?86400:900)}});ctx.waitUntil(caches.default.put(key,response.clone()).catch(()=>{}));return response;}
  if(p==="/api/prices"){const ids=[...new Set((u.searchParams.get("ids")||"").split(","))];if(ids.length>20||ids.some(id=>!/^\d{1,10}$/.test(id)))throw Error("AppIDs inválidos.");return json(await prices(ids));}
  if(p==="/api/game"){const id=u.searchParams.get("id");if(!/^\d{1,10}$/.test(id||""))throw Error("AppID inválido.");return json(await store(id));}
  if(p.startsWith("/api/")||p.startsWith("/auth/"))return json({error:"Rota não encontrada."},404);
