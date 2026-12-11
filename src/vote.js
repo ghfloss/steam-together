@@ -9,8 +9,8 @@ export class VoteRoom {
  if(op==="/create"&&req.method==="POST"){
  const x=await req.json();
  if(!Array.isArray(x.games)||!x.games.length||x.games.length>3000||!Array.isArray(x.players)||x.players.length<2||x.players.length>8)return reply({error:"Grupo ou lista inválida."},400);
- const games=[...new Map(x.games.filter(g=>/^\d{1,10}$/.test(String(g.id))&&typeof g.name==="string").map(g=>[String(g.id),{id:String(g.id),name:g.name.slice(0,150),section:["Em comum","Falta comprar","Sugestões","Pesquisa","Não compatíveis"].includes(g.section)?g.section:"Pesquisa"}])).values()];
- if(!games.length)return reply({error:"Nenhum jogo."},400);
+ const games=[...new Map(x.games.filter(g=>/^\d{1,10}$/.test(String(g.id))&&typeof g.name==="string").map(g=>[String(g.id),{id:String(g.id),name:g.name.slice(0,150),section:g.section==="Sugestões"?"Sugestões":"Em comum",missingPlayers:[...new Set((Array.isArray(g.missingPlayers)?g.missingPlayers:[]).filter(i=>Number.isInteger(i)&&i>=0&&i<x.players.length))]}])).values()];
+ if(!games.length||games.some(g=>g.section==="Em comum"?g.missingPlayers.length!==0:x.players.length<=4||g.missingPlayers.length!==1))return reply({error:"Lista de jogos ou sugestões inválida."},400);
  const room={games,players:x.players.map(p=>String(p).slice(0,80)),expires:Date.now()+7*86400000,ballots:{},claims:{}};
  await this.ctx.storage.put("room",room);await this.ctx.storage.setAlarm(room.expires);return reply({ok:true});
  }
