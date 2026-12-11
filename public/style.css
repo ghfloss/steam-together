@@ -148,3 +148,37 @@ body{background:radial-gradient(ellipse at 50% -150px,#243e59 0,transparent 730p
 .dashboard #games .game.missing .body>a.button:active,.dashboard #affinityList .needs-copy .affinity-action:active{background:#c19624}
 
 .discovery-panel{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px 20px;background:#15212e;padding:20px 24px;border-radius:12px;margin:24px 0 32px}.discovery-panel h2{font-size:18px;margin-bottom:5px}.discovery-panel p{font-size:12px}.discovery-panel button{background:#29455f;color:#d9ebfa;border:0;min-height:42px}.discovery-panel button:hover:not(:disabled){background:#365774}.discovery-panel #discoveryStatus{grid-column:1/-1;color:var(--blue)}.discovery-panel #discoveryStatus:empty{display:none}.discovery-quality{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--green)}.discovery-quality .ui-icon{width:13px;height:13px;margin-right:5px}@media(max-width:650px){.discovery-panel{grid-template-columns:1fr;padding:16px}.discovery-panel button{width:100%}}
+
+/* Account and hardware profile */
+.dashboard .account-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.dashboard #profileButton{font-size:12px;min-height:38px;background:#203449;color:#dbe9f5;border:0}
+.dashboard #profileButton:hover{background:#304a64}
+.dashboard .hardware-dialog{box-sizing:border-box;width:min(520px,calc(100% - 28px));max-height:90dvh;overflow:auto;background:#182330;color:#edf3fa;border:1px solid #314356;border-radius:16px;padding:26px;box-shadow:0 20px 80px #0008;font-family:Montserrat,sans-serif}
+.dashboard .hardware-dialog::backdrop{background:#080c13bb;backdrop-filter:blur(4px)}
+.hardware-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.hardware-dialog-head h2{margin:6px 0;font-size:24px}
+.hardware-dialog-head #hardwareClose{min-width:36px;min-height:36px;font-size:22px;padding:0}
+#hardwareIdentity{color:#a6bad0;font-size:13px;margin-bottom:20px}
+#hardwareForm{display:grid;gap:14px}
+#hardwareForm h3{font-size:16px;margin:0}
+#hardwareForm p{font-size:12px;color:#a6bad0;line-height:1.6;margin:0}
+#hardwareForm label{display:grid;gap:7px;font-size:12px;font-weight:600}
+#hardwareForm input:not([type=checkbox]),#hardwareForm select{box-sizing:border-box;width:100%;min-height:42px;background:#111b28;border:1px solid #34465b;border-radius:8px;padding:10px 12px;color:#edf3fa;font:inherit}
+#hardwareForm input:focus,#hardwareForm select:focus{outline:2px solid #729ec5;outline-offset:1px}
+.hardware-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
+#hardwareForm .hardware-checkbox{display:flex;align-items:center;gap:10px;line-height:1.5}
+.hardware-checkbox input,.hardware-filter input{width:17px;height:17px;flex:none;accent-color:#4e9d77}
+#hardwareForm #hardwareSave{background:#2f6f52;color:white;border:0}
+#hardwareForm #hardwareSave:hover:not(:disabled){background:#3a8160}
+#hardwareForm #hardwareDelete{color:#e9a0a0;border:1px solid #613e45;background:#30252e}
+#hardwareFormStatus:empty{display:none}
+.dashboard .hardware-filter{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 15px;border-radius:10px;background:#172431;margin:14px 0}
+.hardware-filter label{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600}
+.hardware-filter select{font-size:11px;max-width:100%;min-height:36px}
+.hardware-filter select:disabled{opacity:.4}
+#hardwareStatus{font-size:11px;color:#aebdcb;flex-basis:100%}
+#hardwareStatus:empty{display:none}
+.hardware-warning{display:flex;flex-direction:column;gap:4px;font-size:11px;line-height:1.5;padding:9px 10px;border-radius:7px;background:#3b3123;color:#efd28e;margin:8px 0;overflow-wrap:anywhere}
+.hardware-warning.minimum{background:#412a30;color:#ffb6b6}
+.hardware-warning small{color:inherit;font-size:10px}
+@media(max-width:650px){.dashboard .hardware-dialog{padding:18px}.dashboard .account-actions{gap:6px}.dashboard #profileButton{font-size:11px}.hardware-filter select{flex:1}.hardware-fields{grid-template-columns:1fr 1fr}}
