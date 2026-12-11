@@ -40,14 +40,14 @@ async function resolve(env,input){
 async function summaries(env,ids){
  const all=[];for(let i=0;i<ids.length;i+=100){const d=await api(env,"ISteamUser/GetPlayerSummaries/v2/",{steamids:ids.slice(i,i+100).join(",")});all.push(...(d.response?.players||[]));}return all;
 }
-async function store(id){
- const u=new URL("https://store.steampowered.com/api/appdetails");u.search=new URLSearchParams({appids:id,cc:"br",l:"brazilian"});
+async function store(id,language="brazilian"){
+ const u=new URL("https://store.steampowered.com/api/appdetails");u.search=new URLSearchParams({appids:id,cc:"br",l:language});
  const r=await fetch(u,{signal:AbortSignal.timeout(12000),cf:{cacheTtl:3600,cacheEverything:true}});if(!r.ok)throw Error("Loja indisponível.");
  const d=(await r.json())[id];if(!d?.success)throw Error("Jogo sem informações na loja.");
- const x=d.data;return {id:Number(id),name:x.name,genres:(x.genres||[]).map(g=>g.description),categories:(x.categories||[]).map(c=>c.id),price:x.price_overview?.final_formatted||null,free:x.is_free,discount:x.price_overview?.discount_percent||0,description:x.short_description||""};
+ const x=d.data;return {id:Number(id),name:x.name,genres:(x.genres||[]).map(g=>g.description),categories:(x.categories||[]).map(c=>c.id),price:x.price_overview?.final_formatted||null,free:x.is_free,discount:x.price_overview?.discount_percent||0,description:[x.short_description,x.about_the_game,x.detailed_description].filter(Boolean).join("\n").replace(/<[^>]*>/g," ").slice(0,40000)};
 }
 
-async function capacity(id){
+async function wikiCapacity(id){
  const u=new URL("https://www.pcgamingwiki.com/w/api.php");
  u.search=new URLSearchParams({action:"parse",format:"json",prop:"wikitext",redirects:"1",page:""});
  const redirect=await fetch("https://www.pcgamingwiki.com/api/appid.php?appid="+id,{redirect:"follow",signal:AbortSignal.timeout(10000),cf:{cacheTtl:86400,cacheEverything:true}});
@@ -58,15 +58,34 @@ async function capacity(id){
  if(!r.ok)throw Error("Wiki indisponível.");
  const w=(await r.json()).parse?.wikitext?.["*"]||"";
  const caps={};let ambiguous=false;
- for(const [field,mode] of [["online","online"],["local","local"]]){
+ for(const [field,mode] of [["online play","online"],["local play","local"],["LAN play","lan"]]){
  const p=w.match(new RegExp("\\|\\s*"+field+"\\s*players\\s*=\\s*([^\\n|}]+)","i"));
  const m=w.match(new RegExp("\\|\\s*"+field+"\\s*modes\\s*=\\s*([^\\n|}]+)","i"));
  const raw=p?.[1]?.trim()||"";if(!/^\d{1,4}$/.test(raw)){if(raw)ambiguous=true;continue}
  const n=Number(raw);if(n<2)continue;
  if(mode==="local")caps.local=n;
+ else if(mode==="lan")caps.lan=n;
  else {const modes=m?.[1]||"";if(/co-op|cooperative/i.test(modes)&&!/versus|competitive|pvp/i.test(modes))caps.coop=n;else if(/versus|competitive|pvp/i.test(modes)&&!/co-op|cooperative/i.test(modes))caps.pvp=n;else caps.online=n;}
  }
  return {caps,source:final.href,ambiguous};
+}
+
+
+async function capacity(id){
+ let wiki=null,details=null;
+ try{wiki=await wikiCapacity(id)}catch{}
+ if(wiki&&Object.keys(wiki.caps).length)return {...wiki,sourceName:"PCGamingWiki"};
+ try{details=await store(id,"english")}catch{}
+ if(!details){if(!wiki)throw Error("Fontes temporariamente indisponíveis.");return {...wiki,sourceName:"PCGamingWiki"}}
+ const categories=details.categories, caps={};
+ const onlineCoop=categories.includes(38),onlinePvp=categories.includes(36);
+ const multiplayer=categories.some(x=>[1,9,20,24,27,36,37,38,39,44,47,49].includes(x));
+ const desc=details.description.replace(/&nbsp;|&#160;/g," ").replace(/\s+/g," ");
+ // Only explicit capacity wording; do not infer from generic multiplayer tags.
+ const matches=[...desc.matchAll(/\b(?:up to|maximum of|max(?:imum)?\.?)\s+(\d{1,3})[\s-]+players?\b|\b(\d{1,3})\s*[-–]\s*(\d{1,3})[\s-]+players?\b|\b(\d{1,3})[\s-]+player\s+(?:online\s+)?(?:co-op|cooperative|multiplayer)\b/gi)];
+ const values=[...new Set(matches.map(m=>Number(m[1]||m[3]||m[4])).filter(n=>n>=2&&n<=100))];
+ if(values.length===1&&onlineCoop!==onlinePvp&&!categories.some(x=>[24,37,39,47,49].includes(x)))caps[onlineCoop?"coop":"pvp"]=values[0];
+ return {caps:Object.keys(caps).length?caps:(!multiplayer&&categories.includes(2)?{}:null),source:"https://store.steampowered.com/app/"+id+"/",sourceName:"Steam",multiplayer,details:{...details,description:undefined}};
 }
 
 export default {async fetch(req,env){
