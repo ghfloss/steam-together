@@ -19,3 +19,11 @@ class_name = "VoteRoom"
 [[migrations]]
 tag = "vote-v1"
 new_sqlite_classes = ["VoteRoom"]
+
+[[durable_objects.bindings]]
+name = "HARDWARE_PROFILES"
+class_name = "HardwareProfile"
+
+[[migrations]]
+tag = "hardware-v1"
+new_sqlite_classes = ["HardwareProfile"]
