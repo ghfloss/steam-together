@@ -18,7 +18,7 @@ export class VoteRoom {
  const room=await this.ctx.storage.get("room");if(!room||room.expires<Date.now())return reply({error:"Sala inexistente ou expirada."},404);
  if(op==="/vote"){
  if(req.method!=="POST")return reply({error:"Método inválido."},405);
- const x=await req.json();if(!/^[a-f0-9]{32}$/.test(x.voter||"")||!Array.isArray(x.ids)||x.ids.length>3000)return reply({error:"Voto inválido."},400);
+ const x=await req.json();if(!/^[a-f0-9]{32}$/.test(x.voter||"")||!Array.isArray(x.ids)||x.ids.length>3)return reply({error:"Voto inválido."},400);
  const allowed=new Set(room.games.map(g=>g.id)),ids=[...new Set(x.ids.map(String))];if(ids.some(id=>!allowed.has(id)))return reply({error:"Jogo inválido."},400);
  await this.ctx.storage.transaction(async tx=>{const current=await tx.get("room");if(!current||current.expires<Date.now())throw Error("Sala expirada.");if(!Object.hasOwn(current.ballots,x.voter)&&Object.keys(current.ballots).length>=100)throw Error("Limite de participantes atingido.");current.ballots[x.voter]=ids;await tx.put("room",current)});
  }
