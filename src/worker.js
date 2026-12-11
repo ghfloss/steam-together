@@ -120,6 +120,16 @@ async function capacity(id){
  return {caps:Object.keys(caps).length?caps:(!multiplayer&&categories.includes(2)?{}:null),source:"https://store.steampowered.com/app/"+id+"/",sourceName:"Steam",multiplayer,details:{...details,description:undefined}};
 }
 
+async function prices(ids){
+ const u=new URL("https://store.steampowered.com/api/appdetails");
+ u.search=new URLSearchParams({appids:ids.join(","),cc:"br",l:"brazilian",filters:"price_overview"});
+ const r=await fetch(u,{signal:AbortSignal.timeout(15000),cf:{cacheEverything:true,cacheTtl:900}});
+ if(!r.ok)throw Error("Preços temporariamente indisponíveis.");
+ const data=await r.json(),out={};
+ for(const id of ids){const x=data?.[id]?.data?.price_overview;if(x&&x.currency==="BRL"&&Number.isFinite(x.final))out[id]={price:x.final_formatted||new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(x.final/100),original:x.initial_formatted||null,discount:x.discount_percent||0,free:x.final===0};}
+ return out;
+}
+
 export default {async fetch(req,env){
  const u=new URL(req.url),p=u.pathname;
  try{
@@ -157,6 +167,7 @@ export default {async fetch(req,env){
  return json(d.response.games||[]);
  }
  if(p==="/api/capacity"){const id=u.searchParams.get("id");if(!/^\d{1,10}$/.test(id||""))throw Error("AppID inválido.");return json(await capacity(id));}
+ if(p==="/api/prices"){const ids=[...new Set((u.searchParams.get("ids")||"").split(","))];if(ids.length>20||ids.some(id=>!/^\d{1,10}$/.test(id)))throw Error("AppIDs inválidos.");return json(await prices(ids));}
  if(p==="/api/game"){const id=u.searchParams.get("id");if(!/^\d{1,10}$/.test(id||""))throw Error("AppID inválido.");return json(await store(id));}
  if(p.startsWith("/api/")||p.startsWith("/auth/"))return json({error:"Rota não encontrada."},404);
  return env.ASSETS.fetch(req);
