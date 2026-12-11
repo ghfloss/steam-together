@@ -1,0 +1,89 @@
+const steam = "https://api.steampowered.com/";
+const openid = "https://steamcommunity.com/openid/login";
+const json = (data,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
+const valid = id=>/^\d{17}$/.test(id);
+const cookie=(req,name)=>req.headers.get("Cookie")?.split(";").map(x=>x.trim()).find(x=>x.startsWith(name+"="))?.slice(name.length+1)||"";
+async function sign(value,env){
+ if(!env.SESSION_SECRET) throw Error("Configure SESSION_SECRET no servidor.");
+ const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(env.SESSION_SECRET),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+ return Array.from(new Uint8Array(await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(value))),x=>x.toString(16).padStart(2,"0")).join("");
+}
+async function session(req,env){
+ const [id,expires,sig]=cookie(req,"st_session").split(".");
+ if(!valid(id)||Number(expires)<Date.now()||!sig)return null;
+ const expected=await sign(id+"."+expires,env);
+ let diff=expected.length^sig.length;for(let i=0;i<expected.length;i++)diff|=expected.charCodeAt(i)^(sig.charCodeAt(i)||0);
+ return diff===0?id:null;
+}
+async function api(env,path,params={}){
+ if(!env.STEAM_API_KEY)throw Error("Configure STEAM_API_KEY no Cloudflare.");
+ const u=new URL(path,steam);u.search=new URLSearchParams({key:env.STEAM_API_KEY,...params});
+ const r=await fetch(u,{signal:AbortSignal.timeout(15000)});
+ if(!r.ok)throw Error("Steam indisponível ou dados privados ("+r.status+").");
+ return r.json();
+}
+async function resolve(env,input){
+ input=input.trim();if(valid(input))return input;
+ if(input.includes("/")){
+ const u=new URL(input.startsWith("http")?input:"https://"+input);
+ if(u.hostname!=="steamcommunity.com"&&u.hostname!=="www.steamcommunity.com")throw Error("Use um perfil de steamcommunity.com.");
+ const m=u.pathname.match(/^\/(id|profiles)\/([^/]+)\/?$/);
+ if(!m)throw Error("Link de perfil inválido.");
+ if(m[1]==="profiles"){if(valid(m[2]))return m[2];throw Error("SteamID inválido.");}
+ input=m[2];
+ }
+ if(!/^[a-zA-Z0-9_-]{1,100}$/.test(input))throw Error("Perfil inválido.");
+ const d=await api(env,"ISteamUser/ResolveVanityURL/v1/",{vanityurl:input});
+ if(d.response?.success!==1)throw Error("Perfil não encontrado.");
+ return d.response.steamid;
+}
+async function summaries(env,ids){
+ const all=[];for(let i=0;i<ids.length;i+=100){const d=await api(env,"ISteamUser/GetPlayerSummaries/v2/",{steamids:ids.slice(i,i+100).join(",")});all.push(...(d.response?.players||[]));}return all;
+}
+async function store(id){
+ const u=new URL("https://store.steampowered.com/api/appdetails");u.search=new URLSearchParams({appids:id,cc:"br",l:"brazilian"});
+ const r=await fetch(u,{signal:AbortSignal.timeout(12000),cf:{cacheTtl:3600,cacheEverything:true}});if(!r.ok)throw Error("Loja indisponível.");
+ const d=(await r.json())[id];if(!d?.success)throw Error("Jogo sem informações na loja.");
+ const x=d.data;return {id:Number(id),name:x.name,genres:(x.genres||[]).map(g=>g.description),categories:(x.categories||[]).map(c=>c.id),price:x.price_overview?.final_formatted||null,free:x.is_free,discount:x.price_overview?.discount_percent||0,description:x.short_description||""};
+}
+export default {async fetch(req,env){
+ const u=new URL(req.url),p=u.pathname;
+ try{
+ if(p==="/auth/login"){
+ const state=crypto.randomUUID();
+ const target=new URL(openid);
+ target.search=new URLSearchParams({"openid.ns":"http://specs.openid.net/auth/2.0","openid.mode":"checkid_setup","openid.return_to":u.origin+"/auth/callback?state="+state,"openid.realm":u.origin+"/","openid.identity":"http://specs.openid.net/auth/2.0/identifier_select","openid.claimed_id":"http://specs.openid.net/auth/2.0/identifier_select"});
+ return new Response(null,{status:302,headers:{Location:target.href,"Set-Cookie":"st_state="+state+"; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=600"}});
+ }
+ if(p==="/auth/callback"){
+ const state=u.searchParams.get("state"),claimed=u.searchParams.get("openid.claimed_id")||"";
+ const id=claimed.match(/^https:\/\/steamcommunity\.com\/openid\/id\/(\d{17})$/)?.[1];
+ if(!state||state!==cookie(req,"st_state")||!id||u.searchParams.get("openid.op_endpoint")!==openid||u.searchParams.get("openid.return_to")!==u.origin+"/auth/callback?state="+state||u.searchParams.get("openid.identity")!==claimed)throw Error("Login Steam inválido.");
+ const fields=new URLSearchParams([...u.searchParams].filter(([k])=>k.startsWith("openid.")));fields.set("openid.mode","check_authentication");
+ const r=await fetch(openid,{method:"POST",body:fields});if(!r.ok||!/^is_valid:true\s*$/m.test(await r.text()))throw Error("Steam não validou o login.");
+ const value=id+"."+(Date.now()+7*86400000),headers=new Headers({Location:"/"});
+ headers.append("Set-Cookie","st_session="+value+"."+await sign(value,env)+"; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=604800");
+ headers.append("Set-Cookie","st_state=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0");
+ return new Response(null,{status:302,headers});
+ }
+ if(p==="/auth/logout")return new Response(null,{status:302,headers:{Location:"/","Set-Cookie":"st_session=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0"}});
+ if(p==="/api/me")return json({id:await session(req,env)});
+ if(p==="/api/profile"){
+ const id=await resolve(env,u.searchParams.get("q")||"");const [profile]=await summaries(env,[id]);if(!profile)throw Error("Perfil não encontrado.");return json(profile);
+ }
+ if(p==="/api/friends"){
+ const id=u.searchParams.get("id");if(!valid(id))throw Error("SteamID inválido.");
+ const d=await api(env,"ISteamUser/GetFriendList/v1/",{steamid:id,relationship:"friend"});
+ return json(await summaries(env,(d.friendslist?.friends||[]).map(f=>f.steamid)));
+ }
+ if(p==="/api/library"){
+ const id=u.searchParams.get("id");if(!valid(id))throw Error("SteamID inválido.");
+ const d=await api(env,"IPlayerService/GetOwnedGames/v1/",{steamid:id,include_appinfo:"1",include_played_free_games:"1"});
+ if(typeof d.response?.game_count!=="number")throw Error("Biblioteca privada ou indisponível.");
+ return json(d.response.games||[]);
+ }
+ if(p==="/api/game"){const id=u.searchParams.get("id");if(!/^\d{1,10}$/.test(id||""))throw Error("AppID inválido.");return json(await store(id));}
+ if(p.startsWith("/api/")||p.startsWith("/auth/"))return json({error:"Rota não encontrada."},404);
+ return env.ASSETS.fetch(req);
+ }catch(e){return json({error:e.message||"Erro inesperado."},400);}
+}};
