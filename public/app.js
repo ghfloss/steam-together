@@ -182,7 +182,8 @@ function pcControls(){
  $("hardwareScope").disabled=!pcPrefs.enabled;$("hardwareLevel").disabled=!pcPrefs.enabled;
 }
 function pcPlayers(){return pcPrefs.scope==="me"?[ownProfile||{steamid:accountKey,personaname:"Seu PC"}]:group}
-function pcWarnings(g,players=group){return hardwareWarnings(g.details?.requirements,pcProfiles,players)}
+const pcWarningCache=new WeakMap();
+function pcWarnings(g,players=group){const old=pcWarningCache.get(g),req=g.details?.requirements;const key=players.map(p=>p.steamid).join(",");if(old&&old.req===req&&old.profiles===pcProfiles&&old.key===key)return old.warnings;const warnings=hardwareWarnings(req,pcProfiles,players);pcWarningCache.set(g,{req,profiles:pcProfiles,key,warnings});return warnings}
 function pcAllowed(g){return !pcPrefs.enabled||!pcWarnings(g,pcPlayers()).some(w=>w.level==="minimum"||pcPrefs.level==="recommended")}
 function pcWarningBox(g,body){for(const w of pcWarnings(g)){const e=node("div",null,"hardware-warning "+w.level);const title=node("strong",w.name+" · "+(w.level==="minimum"?"Pode não rodar":"Possível baixo desempenho"));e.append(title,node("small",w.reasons.join(" · ")));body.append(e)}}
 async function refreshPC(){
@@ -198,7 +199,7 @@ async function refreshPC(){
  if(run===pcRun&&v===version){render();updateVoteAvailability()}
 }
 async function pcRequest(method="GET",data){const res=await fetch("/api/hardware/me",{method,headers:{"Content-Type":"application/json"},...(data?{body:JSON.stringify(data)}:{})});const d=await res.json();if(!res.ok)throw Error(d.error||"Não foi possível acessar o perfil.");return d}
-function fillPC(p){$("hardwareCPU").value=p?.cpu||"";$("hardwareGPU").value=p?.gpu||"";$("hardwareRAM").value=p?.ram||"";$("hardwareVRAM").value=p?.vram||"";$("hardwareResolution").value=p?.resolution||"1080";$("hardwareShared").checked=p?p.shared===true:true;$("hardwareDelete").disabled=!p}
+function fillPC(p){$("hardwareCPU").value=p?.cpu||"";$("hardwareGPU").value=p?.gpu||"";$("hardwareRAM").value=p?.ram||"";$("hardwareVRAM").value=p?.vram||"";$("hardwareResolution").value=p?.resolution||"1080";$("hardwareShared").checked=p?p.shared===true:false;$("hardwareDelete").disabled=!p}
 function pcFormBusy(b){$("hardwareSave").disabled=b;$("hardwareDelete").disabled=b||!pcSelf}
 for(const key of ["cpu","gpu"]){const list=$(key==="cpu"?"hardwareCPUList":"hardwareGPUList");for(const value of hardwareOptions[key]){const o=document.createElement("option");o.value=value;list.append(o)}}
 $("profileButton").onclick=async()=>{
