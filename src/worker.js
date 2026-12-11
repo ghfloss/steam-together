@@ -46,7 +46,7 @@ async function store(id,language="brazilian"){
  const u=new URL("https://store.steampowered.com/api/appdetails");u.search=new URLSearchParams({appids:id,cc:"br",l:language});
  const r=await fetch(u,{signal:AbortSignal.timeout(12000),cf:{cacheTtl:3600,cacheEverything:true}});if(!r.ok)throw Error("Loja indisponível.");
  const d=(await r.json())[id];if(!d?.success)throw Error("Jogo sem informações na loja.");
- const x=d.data;return {id:Number(id),name:x.name,genres:(x.genres||[]).map(g=>g.description),genreIds:(x.genres||[]).map(g=>String(g.id)),header_image:x.header_image,categories:(x.categories||[]).map(c=>c.id),price:x.price_overview?.final_formatted||null,free:x.is_free,discount:x.price_overview?.discount_percent||0,description:[x.short_description,x.about_the_game,x.detailed_description].filter(Boolean).join("\n").replace(/<[^>]*>/g," ").slice(0,40000)};
+ const x=d.data;return {id:Number(id),name:x.name,type:x.type,genres:(x.genres||[]).map(g=>g.description),genreIds:(x.genres||[]).map(g=>String(g.id)),header_image:x.header_image,categories:(x.categories||[]).map(c=>c.id),price:x.price_overview?.final_formatted||null,free:x.is_free,discount:x.price_overview?.discount_percent||0,description:[x.short_description,x.about_the_game,x.detailed_description].filter(Boolean).join("\n").replace(/<[^>]*>/g," ").slice(0,40000)};
 }
 
 async function wikiCapacity(id){
@@ -105,6 +105,7 @@ async function cargoCapacity(id){
 
 async function capacity(id){
  const [cargo,wiki,details]=await Promise.all([cargoCapacity(id).catch(()=>null),wikiCapacity(id).catch(()=>null),store(id,"english").catch(()=>null)]);
+ if(details?.type&&details.type!=="game")return {caps:{},multiplayer:false,details:{...details,description:undefined}};
  if(cargo)return {...cargo,details:details?{...details,description:undefined}:undefined};
  if(wiki&&Object.keys(wiki.caps).length)return {...wiki,sourceName:"PCGamingWiki",details:details?{...details,description:undefined}:undefined};
  if(!details){let archive=null;try{archive=await coopArchive(id)}catch{}if(archive)return archive;return {caps:null,multiplayer:null};}
@@ -194,7 +195,7 @@ export default {async fetch(req,env,ctx){
  if(typeof d.response?.game_count!=="number")throw Error("Biblioteca privada ou indisponível.");
  return json(d.response.games||[]);
  }
- if(p==="/api/capacity"){const id=u.searchParams.get("id");if(!/^\d{1,10}$/.test(id||""))throw Error("AppID inválido.");const key=new Request(u.origin+"/cache/capacity-v4/"+id);const cached=await caches.default.match(key);if(cached)return cached;const data=await capacity(id);const response=Response.json(data,{headers:{"Cache-Control":"public, max-age="+(data.caps?86400:900)}});ctx.waitUntil(caches.default.put(key,response.clone()).catch(()=>{}));return response;}
+ if(p==="/api/capacity"){const id=u.searchParams.get("id");if(!/^\d{1,10}$/.test(id||""))throw Error("AppID inválido.");const key=new Request(u.origin+"/cache/capacity-v5/"+id);const cached=await caches.default.match(key);if(cached)return cached;const data=await capacity(id);const response=Response.json(data,{headers:{"Cache-Control":"public, max-age="+(data.caps?86400:900)}});ctx.waitUntil(caches.default.put(key,response.clone()).catch(()=>{}));return response;}
  if(p==="/api/prices"){const ids=[...new Set((u.searchParams.get("ids")||"").split(","))];if(ids.length>20||ids.some(id=>!/^\d{1,10}$/.test(id)))throw Error("AppIDs inválidos.");return json(await prices(ids));}
  if(p==="/api/game"){const id=u.searchParams.get("id");if(!/^\d{1,10}$/.test(id||""))throw Error("AppID inválido.");return json(await store(id));}
  if(p.startsWith("/api/")||p.startsWith("/auth/"))return json({error:"Rota não encontrada."},404);
