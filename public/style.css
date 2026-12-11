@@ -133,3 +133,8 @@ body{background:radial-gradient(ellipse at 50% -150px,#243e59 0,transparent 730p
 .dashboard #affinityList .affinity-row.needs-copy{background:#302b1d;border:0}
 .dashboard #games .game.ok .ownership{border-color:#a4dfc41c}
 .dashboard #games .game.missing .ownership{border-color:#e3cd9d1c}
+
+/* Muted, rich green actions instead of pastel mint. */
+.dashboard #games .game.ok .body>a.button,.dashboard #affinityList .affinity-row:not(.needs-copy) .affinity-action{background:#286349;color:#e8f7ee;border:0;box-shadow:none}
+.dashboard #games .game.ok .body>a.button:hover,.dashboard #affinityList .affinity-row:not(.needs-copy) .affinity-action:hover{background:#347b59;color:#fff}
+.dashboard #games .game.ok .body>a.button:active,.dashboard #affinityList .affinity-row:not(.needs-copy) .affinity-action:active{background:#22553e}
