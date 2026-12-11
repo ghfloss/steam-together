@@ -44,7 +44,7 @@ async function store(id,language="brazilian"){
  const u=new URL("https://store.steampowered.com/api/appdetails");u.search=new URLSearchParams({appids:id,cc:"br",l:language});
  const r=await fetch(u,{signal:AbortSignal.timeout(12000),cf:{cacheTtl:3600,cacheEverything:true}});if(!r.ok)throw Error("Loja indisponível.");
  const d=(await r.json())[id];if(!d?.success)throw Error("Jogo sem informações na loja.");
- const x=d.data;return {id:Number(id),name:x.name,genres:(x.genres||[]).map(g=>g.description),categories:(x.categories||[]).map(c=>c.id),price:x.price_overview?.final_formatted||null,free:x.is_free,discount:x.price_overview?.discount_percent||0,description:[x.short_description,x.about_the_game,x.detailed_description].filter(Boolean).join("\n").replace(/<[^>]*>/g," ").slice(0,40000)};
+ const x=d.data;return {id:Number(id),name:x.name,genres:(x.genres||[]).map(g=>g.description),genreIds:(x.genres||[]).map(g=>String(g.id)),header_image:x.header_image,categories:(x.categories||[]).map(c=>c.id),price:x.price_overview?.final_formatted||null,free:x.is_free,discount:x.price_overview?.discount_percent||0,description:[x.short_description,x.about_the_game,x.detailed_description].filter(Boolean).join("\n").replace(/<[^>]*>/g," ").slice(0,40000)};
 }
 
 async function wikiCapacity(id){
