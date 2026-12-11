@@ -138,3 +138,11 @@ body{background:radial-gradient(ellipse at 50% -150px,#243e59 0,transparent 730p
 .dashboard #games .game.ok .body>a.button,.dashboard #affinityList .affinity-row:not(.needs-copy) .affinity-action{background:#286349;color:#e8f7ee;border:0;box-shadow:none}
 .dashboard #games .game.ok .body>a.button:hover,.dashboard #affinityList .affinity-row:not(.needs-copy) .affinity-action:hover{background:#347b59;color:#fff}
 .dashboard #games .game.ok .body>a.button:active,.dashboard #affinityList .affinity-row:not(.needs-copy) .affinity-action:active{background:#22553e}
+
+/* Final action colors: rich green and brighter gold. */
+.dashboard #games .game.ok .body>a.button,.dashboard #affinityList .affinity-row:not(.needs-copy) .affinity-action{background:#2f6f52;color:#f3fbf6;border:0}
+.dashboard #games .game.ok .body>a.button:hover,.dashboard #affinityList .affinity-row:not(.needs-copy) .affinity-action:hover{background:#3a8160}
+.dashboard #games .game.ok .body>a.button:active,.dashboard #affinityList .affinity-row:not(.needs-copy) .affinity-action:active{background:#265a43}
+.dashboard #games .game.missing .body>a.button,.dashboard #affinityList .needs-copy .affinity-action{background:#d6a62a;color:#1f1a10;border:0}
+.dashboard #games .game.missing .body>a.button:hover,.dashboard #affinityList .needs-copy .affinity-action:hover{background:#e4b63a}
+.dashboard #games .game.missing .body>a.button:active,.dashboard #affinityList .needs-copy .affinity-action:active{background:#c19624}
