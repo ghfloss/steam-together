@@ -63,3 +63,29 @@ body{background:radial-gradient(ellipse at 50% -150px,#243e59 0,transparent 730p
 .ui-icon{display:inline-block;width:18px;height:18px;flex:0 0 auto;vertical-align:middle;stroke-width:1.75;stroke:currentColor;fill:none}.ui-icon.is-filled{fill:currentColor}.icon-button .ui-icon{width:20px;height:20px}.remove-action .ui-icon,.person button .ui-icon{width:13px;height:13px}.favorite-toggle .ui-icon{width:20px;height:20px}.favorite-toggle{display:grid;place-items:center;width:28px;height:28px}.flag .ui-icon,.stat-label .ui-icon,.capacity-mode .ui-icon,.ownership strong .ui-icon,.game .body>small .ui-icon{width:14px;height:14px}.flag .ui-icon,.ownership strong .ui-icon,.game .body>small .ui-icon{margin-right:5px}.stat-label .ui-icon{margin-right:6px}.game .body>a.button{display:flex!important;align-items:center;justify-content:center;gap:7px}.friend-mark,.identity-mark,.attendance-status{display:inline-flex;align-items:center;justify-content:center}.winner-eyebrow{display:flex;align-items:center;gap:8px}.winner-eyebrow .ui-icon{width:20px;height:20px}.vote-mark{display:grid;place-items:center;width:30px;height:30px}.vote-mark .ui-icon{width:16px;height:16px}.result-avatar-slot>.ui-icon{width:13px;height:13px}.search-wrap{position:relative;display:flex;align-items:center;flex:1;min-width:0}.search-wrap>.ui-icon{position:absolute;left:12px;pointer-events:none;color:var(--muted);width:16px;height:16px}.search-wrap>input{width:100%;padding-left:37px}.filters .search-wrap{flex:1}.empty-icon{width:44px!important;height:44px!important}.section-icon-heading{display:flex;align-items:center;gap:9px}.section-icon-heading>.ui-icon{color:var(--blue)}@media(max-width:780px){.filters .search-wrap{flex-basis:100%}}
 
 .stat{display:flex;flex-direction:column;gap:8px;min-width:0}.stat-label{display:flex;align-items:center;gap:6px;font-weight:700;color:#d5e2ef;line-height:1.4;margin:0}.stat-label .ui-icon{margin:0;color:var(--blue);width:18px;height:18px}.stat:first-child .stat-label .ui-icon{color:var(--green)}.stat:nth-child(2) .stat-label .ui-icon{color:var(--yellow)}.stat:last-child:before{background:var(--blue)}.stat:nth-child(2):before{background:var(--yellow)}.stat strong{font-size:clamp(20px,3vw,32px);line-height:1.12;font-variant-numeric:tabular-nums}.stat-description{font-size:11px;color:var(--muted);line-height:1.45}.welcome>.ui-icon{width:44px;height:44px}.vote-toolbar .search-wrap{flex:1}@media(max-width:600px){.stat-label{font-size:10px;align-items:flex-start}.stat-label .ui-icon{width:14px;height:14px}.stat-description{font-size:9px}.stat{gap:6px;padding:10px}}
+
+/* Compact game library cards */
+#games .games{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+#games .game .body{padding:11px 12px;gap:5px}
+#games .game h3{font-size:13px;line-height:1.35}
+#games .game-title-row{align-items:center;gap:5px}
+#games .favorite-toggle{width:24px;height:24px;flex:none}
+#games .favorite-toggle .ui-icon{width:17px;height:17px}
+#games .game .flag:not(:empty){padding:4px 6px;font-size:10px}
+#games .capacity-mode{padding:4px 6px!important;font-size:10px!important;gap:4px!important}
+#games .ownership{padding-top:5px;margin:3px 0 0;border-top:1px solid #293a4b}
+#games .ownership strong{font-size:10px}
+#games .owner-row{font-size:10px!important}
+#games .game .body>small{font-size:10px;line-height:1.4}
+#games .card-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;padding-top:7px}
+#games .card-footer .price-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0;margin:0!important}
+#games .card-price{font-size:13px;font-weight:800;line-height:1.25}
+#games .card-discount{background:#315329;color:#b6ef81;border-radius:4px;padding:3px 5px;font-size:10px}
+#games .price-row s{font-size:10px;color:var(--muted)}
+#games .card-action{display:grid;place-items:center;width:36px;height:36px;padding:0;flex:0 0 36px;background:#22384f;color:#acd1f7;border:1px solid #3d5872;border-radius:8px;transition:background .15s}
+#games .card-action .ui-icon{width:18px;height:18px}
+#games .play-action{background:#286048;border-color:#448967;color:#d9ffea}
+#games .play-action .ui-icon{fill:currentColor;stroke-width:1.4}
+#games .card-action:hover{background:#355575}
+#games .play-action:hover{background:#397d5d}
+@media(max-width:600px){#games .games{grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:9px}#games .game .body{padding:9px;gap:4px}#games .game h3{font-size:12px}#games .card-action{width:32px;height:32px;flex-basis:32px}#games .card-price{font-size:12px}#games .owner-row{font-size:9px!important}}
