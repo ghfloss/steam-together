@@ -123,3 +123,13 @@ body{background:radial-gradient(ellipse at 50% -150px,#243e59 0,transparent 730p
 .dashboard #games .game a:focus-visible,.dashboard #affinityList a:focus-visible{outline:2px solid #bdebd6;outline-offset:3px}
 @media(max-width:600px){.dashboard #games .game .body{padding:11px;gap:6px}}
 @media(prefers-reduced-motion:reduce){.dashboard #games .game{transition:none}.dashboard #games .game:hover{transform:none}}
+
+/* Restore ownership-based card fills without reintroducing outlines. */
+.dashboard #games .game.ok{background:#162b26;border:0}
+.dashboard #games .game.ok:hover{background:#1b352e}
+.dashboard #games .game.missing{background:#302b1d;border:0}
+.dashboard #games .game.missing:hover{background:#393121}
+.dashboard #affinityList .affinity-row:not(.needs-copy){background:#162b26;border:0}
+.dashboard #affinityList .affinity-row.needs-copy{background:#302b1d;border:0}
+.dashboard #games .game.ok .ownership{border-color:#a4dfc41c}
+.dashboard #games .game.missing .ownership{border-color:#e3cd9d1c}
