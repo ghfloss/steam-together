@@ -35,8 +35,24 @@ function syncReveal(){
  $("finalConfirm").textContent=state.mine?.length&&!dirty?"Voto confirmado":"Confirmar voto";
 }
 function phase(){return state?.phase||"waiting"}
-function tickClock(){if(!state)return;const box=$("roundClock"),p=phase(),joined=state.participants.filter(x=>x.claimed).length;box.hidden=state.myPlayer===null||p==="finished";const seconds=Math.max(0,Math.ceil(((state.deadline||0)-Date.now()-clockOffset)/1000));$("clockTitle").textContent=p==="waiting"?"Aguardando jogadores":p==="voting"?(state.round===2?"Rodada final":"Primeira rodada"):p==="suspense"?"Revelando resultado…":p==="empty"?"Ninguém votou nessa rodada":"Revelando finalistas";$("clockNumber").textContent=p==="waiting"?joined+"/"+state.players.length:p==="empty"||p==="reveal"?"":String(seconds).padStart(2,"0");$("clockHint").textContent=p==="waiting"?"A votação começa quando todos selecionarem seu perfil.":p==="suspense"?"Votação encerrada. Prepare-se para a revelação!":p==="voting"?"Tempo restante para confirmar seu voto.":p==="empty"?"Reinicie a rodada para tentar novamente.":"";$("clockProgress").hidden=!["voting","suspense"].includes(p);$("clockProgress").value=Math.min(1,seconds/(p==="suspense"?5:30));$("restartRound").hidden=p!=="empty";if(state.deadline&&seconds===0&&!loading&&!saving)void refresh()}
-setInterval(tickClock,250);
+let lastClockKey="",lastDeadlineRefresh=0;
+function tickClock(){
+ if(!state)return;
+ const p=phase(),seconds=Math.max(0,Math.ceil(((state.deadline||0)-Date.now()-clockOffset)/1000)),joined=state.participants.filter(x=>x.claimed).length;
+ const key=[p,seconds,joined,state.round,state.myPlayer].join(":");
+ if(key!==lastClockKey){
+ lastClockKey=key;
+ $("roundClock").hidden=state.myPlayer===null||p==="finished";
+ $("clockTitle").textContent=p==="waiting"?"Aguardando jogadores":p==="voting"?(state.round===2?"Rodada final":"Primeira rodada"):p==="suspense"?"Revelando resultado…":p==="empty"?"Ninguém votou nessa rodada":"Revelando finalistas";
+ $("clockNumber").textContent=p==="waiting"?joined+"/"+state.players.length:p==="voting"?String(seconds).padStart(2,"0"):"";
+ $("clockHint").textContent=p==="waiting"?"A votação começa quando todos selecionarem seu perfil.":p==="voting"?"Tempo restante para confirmar seu voto.":p==="empty"?"Reinicie a rodada para tentar novamente.":"";
+ $("clockProgress").hidden=p!=="voting";
+ if(p==="voting")$("clockProgress").value=seconds/30;
+ $("restartRound").hidden=p!=="empty";
+ }
+ if(state.deadline&&seconds===0&&!loading&&!saving&&Date.now()-lastDeadlineRefresh>=1000){lastDeadlineRefresh=Date.now();void refresh()}
+}
+setInterval(tickClock,500);
 function render(){
  if(!state)return;
  player=state.myPlayer;tickClock();
@@ -65,7 +81,7 @@ function render(){
  rank.forEach((g,i)=>{const row=el("div",undefined,"result-row"),head=el("div",undefined,"result-row-head");head.append(el("strong",String(i+1).padStart(2,"0"),"result-place"),el("span",g.name,"result-name"),el("strong",voteLabel(state.counts[g.id]),"result-count"));if(g.id===state.winner?.id)row.classList.add("result-first");row.append(head,voteAvatars(g));$("leaders").append(row)});
  const q=$("query").value.trim().toLowerCase(),cat=$("category").value;
  const list=state.games.filter(g=>(!runoff||state.finalists.includes(g.id))&&(cat==="all"||g.section===cat)&&g.name.toLowerCase().includes(q)).sort((a,b)=>runoff?state.finalists.indexOf(a.id)-state.finalists.indexOf(b.id):(b.playtime||0)-(a.playtime||0));
- const root=$("choices");root.replaceChildren();
+ const root=$("choices");root.replaceChildren();if(blocked||runoff&&!state.winner){$("more").hidden=true;return;}
  for(const g of list.slice(0,limit)){const card=el("button",undefined,"game vote-game");card.type="button";card.disabled=!active||revealing||!!state.winner;card.setAttribute("aria-pressed",String(selected.has(g.id)));card.onclick=()=>toggle(g.id);const img=el("img");img.alt="";img.loading="lazy";img.src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/"+g.id+"/header.jpg";img.onerror=()=>{img.onerror=null;img.src="/cover-placeholder.svg"};const body=el("div",undefined,"body");body.append(el("h3",g.name),el("small",g.section),el("span",state.winner?(state.counts[g.id]||0)+" voto(s)":"","vote-count"));if(Number.isFinite(g.playtime)){body.append(el("small",new Intl.NumberFormat("pt-BR",{maximumFractionDigits:1}).format(g.playtime/60)+" h jogadas pelo grupo"))}if(g.missingPlayers?.length){const missing=el("small","Precisa comprar: "+g.missingPlayers.map(i=>state.players[i]).join(", "));missing.style.cssText="color:var(--yellow);font-weight:700";body.append(missing);const personList=el("div",undefined,"missing-people");for(const i of g.missingPlayers){const p=state.participants[i];if(!p)continue;const chip=el("div",undefined,"person");chip.append(participantAvatar(p),el("span",p.name));personList.append(chip)}body.append(personList)}card.append(img,body,setIcon(el("span",undefined,"vote-mark"),selected.has(g.id)?"check":"plus"));root.append(card)}
  $("more").hidden=blocked||runoff||revealing||list.length<=limit;
 }
