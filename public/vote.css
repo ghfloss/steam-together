@@ -65,3 +65,22 @@
 #finalConfirm{display:block;margin:24px auto 0}
 @media(max-width:600px){#runoffCards{gap:8px}#runoffCards>button.runoff-card>strong{font-size:10px;min-height:48px;padding:8px 4px!important}}
 @media(prefers-reduced-motion:reduce){#runoffCards>button.runoff-card.deal-card{animation:none}}
+
+/* Waiting lobby: square portraits, entry status, and share link. */
+.waiting-room #currentIdentity,.waiting-room #attendance,.waiting-room .intro,.waiting-room #gameFilters{display:none!important}
+.waiting-room #roundClock{max-width:850px;margin:32px auto;padding:32px 20px;text-align:center}
+.waiting-room #clockTitle{font-size:clamp(18px,3vw,27px);letter-spacing:0;font-weight:800;color:#edf5ff;margin-bottom:26px}
+.waiting-room #clockNumber:empty{display:none}
+#lobbyPlayers[hidden],#lobbyCopy[hidden]{display:none!important}
+.lobby-players{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:20px;margin:0 auto 24px}
+.lobby-player{width:112px;min-width:0}
+.lobby-player .participant-avatar{box-sizing:border-box;display:grid;place-items:center;width:112px;height:112px;max-width:100%;aspect-ratio:1;border:2px solid #42617a;border-radius:12px;overflow:hidden;position:relative;font-size:32px;background:#263747}
+.lobby-player .participant-avatar img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover}
+.lobby-player.joined .participant-avatar{border-color:#70ce9a}
+.lobby-player.pending .participant-avatar{filter:grayscale(1);opacity:.48}
+.lobby-name{display:flex;justify-content:center;align-items:center;gap:6px;margin-top:10px;font-weight:700;font-size:13px;overflow-wrap:anywhere;color:#eef5ff}
+.lobby-player.pending .lobby-name{color:#8899ab}
+.lobby-check{display:inline-flex;flex:none;color:#70ce9a}
+.lobby-check .ui-icon{width:17px;height:17px}
+#lobbyCopy{display:inline-flex;margin:14px auto 0;min-height:42px;justify-content:center}
+@media(max-width:600px){.lobby-players{gap:14px}.lobby-player{width:86px}.lobby-player .participant-avatar{width:86px;height:86px}.lobby-name{font-size:11px}}
