@@ -110,10 +110,31 @@ async function capacity(id){
  const onlineCoop=categories.includes(38),onlinePvp=categories.includes(36);
  const multiplayer=categories.some(x=>[1,9,20,24,27,36,37,38,39,44,47,49].includes(x));
  const desc=details.description.replace(/&nbsp;|&#160;/g," ").replace(/\s+/g," ");
- // Only explicit capacity wording; do not infer from generic multiplayer tags.
- const matches=[...desc.matchAll(/\b(?:up to|maximum of|max(?:imum)?\.?)\s+(\d{1,3})[\s-]+players?\b|\b(\d{1,3})\s*[-–]\s*(\d{1,3})[\s-]+players?\b|\b(\d{1,3})[\s-]+player\s+(?:online\s+)?(?:co-op|cooperative|multiplayer)\b/gi)];
- const values=[...new Set(matches.map(m=>Number(m[1]||m[3]||m[4])).filter(n=>n>=2&&n<=100))];
- if(values.length===1&&onlineCoop!==onlinePvp&&!categories.some(x=>[24,37,39,47,49].includes(x)))caps[onlineCoop?"coop":"pvp"]=values[0];
+ // Explicit capacities only. Accept numeric ranges, number words, and player-count phrases.
+ const numbers={two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,twelve:12,sixteen:16,twenty:20};
+ const token="(?:\\d{1,3}|two|three|four|five|six|seven|eight|nine|ten|twelve|sixteen|twenty)";
+ const nval=s=>numbers[s.toLowerCase()]||Number(s);
+ const patterns=[
+ new RegExp("\\b(?:up to|maximum of|max(?:imum)?\\.?|supports?|accommodates?)\\s+("+token+")\\s*[- ]?players?\\b","gi"),
+ new RegExp("\\b("+token+")\\s*(?:[-–—]|to)\\s*("+token+")\\s*[- ]?players?\\b","gi"),
+ new RegExp("\\b("+token+")[\\s-]+player\\s+(?:online\\s+|local\\s+)?(?:co-op|cooperative|multiplayer|pvp)\\b","gi")
+ ];
+ const matches=patterns.flatMap(re=>[...desc.matchAll(re)].map(m=>({n:nval(m[2]||m[1]),context:desc.slice(Math.max(0,m.index-65),m.index+m[0].length+65).toLowerCase()}))).filter(x=>x.n>=2&&x.n<=128);
+ const values=[...new Set(matches.map(x=>x.n))];
+ const hasLocal=categories.some(x=>[24,37,39,44].includes(x));
+ const hasOnline=onlineCoop||onlinePvp;
+ const assign=(mode,n)=>{if(caps[mode]===undefined)caps[mode]=n;else if(caps[mode]!==n)caps[mode]=null};
+ if(multiplayer&&values.length===1){
+ const n=values[0];
+ if(hasOnline&&!hasLocal)assign(onlineCoop&&!onlinePvp?"coop":onlinePvp&&!onlineCoop?"pvp":"online",n);
+ else if(hasLocal&&!hasOnline)assign("local",n);
+ else if(hasOnline&&hasLocal){
+ for(const m of matches){const local=/\blocal\b|split.screen|couch/.test(m.context),online=/\bonline\b|internet/.test(m.context);
+ if(local)assign("local",n);
+ if(online)assign(onlineCoop&&!onlinePvp?"coop":onlinePvp&&!onlineCoop?"pvp":"online",n);}
+ }
+ }
+ for(const k of Object.keys(caps))if(caps[k]===null)delete caps[k];
  if(!Object.keys(caps).length&&multiplayer){let archive=null;try{archive=await coopArchive(id)}catch{}if(archive)return {...archive,details:{...details,description:undefined}};}
  return {caps:Object.keys(caps).length?caps:(!multiplayer&&categories.includes(2)?{}:null),source:"https://store.steampowered.com/app/"+id+"/",sourceName:"Steam",multiplayer,details:{...details,description:undefined}};
 }
@@ -164,7 +185,7 @@ export default {async fetch(req,env,ctx){
  if(typeof d.response?.game_count!=="number")throw Error("Biblioteca privada ou indisponível.");
  return json(d.response.games||[]);
  }
- if(p==="/api/capacity"){const id=u.searchParams.get("id");if(!/^\d{1,10}$/.test(id||""))throw Error("AppID inválido.");const key=new Request(u.origin+"/cache/capacity-v2/"+id);const cached=await caches.default.match(key);if(cached)return cached;const data=await capacity(id);const response=Response.json(data,{headers:{"Cache-Control":"public, max-age="+(data.caps?86400:900)}});ctx.waitUntil(caches.default.put(key,response.clone()).catch(()=>{}));return response;}
+ if(p==="/api/capacity"){const id=u.searchParams.get("id");if(!/^\d{1,10}$/.test(id||""))throw Error("AppID inválido.");const key=new Request(u.origin+"/cache/capacity-v3/"+id);const cached=await caches.default.match(key);if(cached)return cached;const data=await capacity(id);const response=Response.json(data,{headers:{"Cache-Control":"public, max-age="+(data.caps?86400:900)}});ctx.waitUntil(caches.default.put(key,response.clone()).catch(()=>{}));return response;}
  if(p==="/api/prices"){const ids=[...new Set((u.searchParams.get("ids")||"").split(","))];if(ids.length>20||ids.some(id=>!/^\d{1,10}$/.test(id)))throw Error("AppIDs inválidos.");return json(await prices(ids));}
  if(p==="/api/game"){const id=u.searchParams.get("id");if(!/^\d{1,10}$/.test(id||""))throw Error("AppID inválido.");return json(await store(id));}
  if(p.startsWith("/api/")||p.startsWith("/auth/"))return json({error:"Rota não encontrada."},404);
