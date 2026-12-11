@@ -126,7 +126,7 @@ async function verifyMore(){
  $("more").textContent="Verificando "+count+" / "+pending.length;queueRender();
  await Promise.all(batch.map(async g=>{try{
  const d=await api("capacity",{id:g.appid});
- if(d.caps!==null&&d.caps!==undefined){g.caps=d.caps;g.source=d.source;g.sourceName=d.sourceName}
+ if(d.multiplayer===false){g.caps={}}else if(d.caps!==null&&d.caps!==undefined){g.caps={...d.caps,...(catalog[g.appid]||{})};if(Number(g.appid)===730)g.caps={pvp:5};g.source=d.source;g.sourceName=d.sourceName}
  g.multiplayer=d.multiplayer; if(d.details)g.details=d.details;
  g.checked=true;
  }catch{g.checked=true;g.lookupError=true}finally{g.checking=false;count++}}));
