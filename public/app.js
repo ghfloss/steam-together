@@ -80,7 +80,7 @@ async function recommend(libs,v){
 
 const visibleLimits={};let renderTimer=null;function queueRender(){if(renderTimer)return;renderTimer=setTimeout(()=>{renderTimer=null;render()},900)}
 function renderAffinity(){
- const root=$("affinityList"),panel=$("affinityPanel");root.replaceChildren();
+ const root=$("affinityList"),panel=$("affinityPanel");if(!root||!panel)return;root.replaceChildren();
  const eligible=games.filter(g=>g.checked&&!g.lookupError&&multiplayerAllowed(g)&&g.playtime>=600&&(missing(g)===0||(group.length>4&&missing(g)===1))&&Object.entries(g.caps??catalog[g.appid]??{}).some(([m,n])=>["coop","pvp","online"].includes(m)&&Number.isFinite(n)&&n>=group.length));
  panel.hidden=false;
  if(!eligible.length){root.append(node("p",checking||verifiedVersion!==version?"Analisando a compatibilidade e o histórico do grupo…":"Nenhum jogo elegível para recomendar neste grupo.","affinity-empty"));return}
