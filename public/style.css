@@ -18,3 +18,5 @@ body{font-size:14px;background:radial-gradient(ellipse at 50% 0,#203b55 0,transp
 .stats{gap:12px;margin:24px 0}.stat{padding:16px;border-radius:12px}.stat strong{font-size:28px}
 .games{grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
 @media(max-width:600px){.shell{padding-inline:14px}#groupPanel{width:calc(100% - 28px)}#groupPanel .setup{padding:15px}.setup-heading h2{font-size:14px;flex-wrap:wrap;gap:5px}.person img{width:28px;height:28px}.person{font-size:11px;gap:6px;padding:5px}.stats{gap:8px}.stat{padding:10px}.stat strong{font-size:21px}.games{grid-template-columns:repeat(auto-fill,minmax(155px,1fr))}}
+
+.share-vote{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}.share-vote input{flex:1;min-width:150px}.share-vote small{flex-basis:100%}
