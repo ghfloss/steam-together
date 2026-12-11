@@ -11,17 +11,29 @@ function roundLimit(){return state?.round===2?1:3}
 function voteLabel(n){return n+" "+(n===1?"voto":"votos")}
 function message(s){$("notice").textContent=revealing||["waiting","suspense","reveal","empty"].includes(phase())?"":s}
 let revealing=false,revealDone=false,revealTimer=null,clockOffset=0,lastPhase=null,winnerSeen=false;
-function revealFinalists(){
- if(revealing||revealDone||state.phase!=="reveal"||state.myPlayer===null)return;
- revealing=true;const stage=$("runoffReveal"),cards=$("runoffCards");cards.replaceChildren();
- const ids=state.finalists.slice();const reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
- ids.forEach((id,i)=>{const g=state.games.find(x=>x.id===id);if(!g)return;const card=el("div",undefined,"runoff-card");card.style.setProperty("--reveal-delay",reduce?"0ms":(i*650)+"ms");const img=el("img");img.alt="";img.src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/"+id+"/header.jpg";img.onerror=()=>{img.onerror=null;img.src="/cover-placeholder.svg"};card.append(img,el("strong",g.name));cards.append(card)});
- $("runoffRevealStatus").textContent=state.tiedCount>3?state.tiedCount+" jogos empataram. Três foram sorteados para a final.":"Os jogos mais votados estão na final.";
- stage.hidden=false;
- revealTimer=setTimeout(()=>{revealing=false;revealDone=true;stage.hidden=true;render();if(!state.winner)message("Empate! Escolha o jogo que você quer jogar.")},Math.max(0,state.deadline-(Date.now()+clockOffset)));
+let finalistKey="";
+function syncReveal(){
+ const show=state.round===2&&!state.winner&&["reveal","voting","suspense"].includes(phase());
+ const stage=$("runoffReveal"),cards=$("runoffCards");
+ stage.hidden=!show;revealing=phase()==="reveal";
+ document.body.classList.toggle("final-round",show);
+ if(!show)return;
+ const key=state.finalists.join(",");
+ if(finalistKey!==key){
+ finalistKey=key;cards.replaceChildren();
+ state.finalists.forEach((id,i)=>{const g=state.games.find(x=>x.id===id);if(!g)return;
+ const card=el("button",undefined,"runoff-card");card.type="button";card.dataset.id=id;
+ card.style.setProperty("--reveal-delay",phase()==="reveal"?(i*650)+"ms":"0ms");
+ if(phase()==="reveal")card.classList.add("deal-card");
+ const img=el("img");img.alt="";img.src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/"+id+"/header.jpg";img.onerror=()=>{if(!img.dataset.retry){img.dataset.retry="1";img.src="https://cdn.cloudflare.steamstatic.com/steam/apps/"+id+"/header.jpg"}else{img.onerror=null;img.src="/cover-placeholder.svg"}};
+ card.append(img,el("strong",g.name));card.onclick=()=>toggle(id);cards.append(card);
+ });
+ }
+ for(const card of cards.children){card.disabled=phase()!=="voting"||saving;card.setAttribute("aria-pressed",String(selected.has(card.dataset.id)))}
+ $("finalConfirm").disabled=phase()!=="voting"||saving||!dirty||!selected.size;
+ $("finalConfirm").hidden=phase()!=="voting";
+ $("finalConfirm").textContent=state.mine?.length&&!dirty?"Voto confirmado":"Confirmar voto";
 }
-function syncReveal(){if(state.winner){clearTimeout(revealTimer);revealing=false;revealDone=true;$("runoffReveal").hidden=true;return}if(state.phase==="reveal")revealFinalists();else{clearTimeout(revealTimer);revealing=false;$("runoffReveal").hidden=true;if(state.round===2)revealDone=true}}
-
 function phase(){return state?.phase||"waiting"}
 function tickClock(){if(!state)return;const box=$("roundClock"),p=phase(),joined=state.participants.filter(x=>x.claimed).length;box.hidden=state.myPlayer===null||p==="finished";const seconds=Math.max(0,Math.ceil(((state.deadline||0)-Date.now()-clockOffset)/1000));$("clockTitle").textContent=p==="waiting"?"Aguardando jogadores":p==="voting"?(state.round===2?"Rodada final":"Primeira rodada"):p==="suspense"?"Revelando resultado…":p==="empty"?"Ninguém votou nessa rodada":"Revelando finalistas";$("clockNumber").textContent=p==="waiting"?joined+"/"+state.players.length:p==="empty"||p==="reveal"?"":String(seconds).padStart(2,"0");$("clockHint").textContent=p==="waiting"?"A votação começa quando todos selecionarem seu perfil.":p==="suspense"?"Votação encerrada. Prepare-se para a revelação!":p==="voting"?"Tempo restante para confirmar seu voto.":p==="empty"?"Reinicie a rodada para tentar novamente.":"";$("clockProgress").hidden=!["voting","suspense"].includes(p);$("clockProgress").value=Math.min(1,seconds/(p==="suspense"?5:30));$("restartRound").hidden=p!=="empty";if(state.deadline&&seconds===0&&!loading&&!saving)void refresh()}
 setInterval(tickClock,250);
@@ -34,10 +46,10 @@ function render(){
  listRoot.replaceChildren();state.participants.forEach((p,i)=>{const b=el("button",undefined,"identity-option");b.type="button";b.disabled=saving||p.claimed;b.setAttribute("aria-label",p.name+(p.claimed?" — indisponível":" — selecionar perfil"));const picture=el("span",undefined,"identity-avatar");picture.textContent=p.name.slice(0,1).toUpperCase();if(p.avatar){const img=el("img");img.alt="";img.src=p.avatar;img.onerror=()=>img.remove();picture.append(img)}const info=el("span",undefined,"identity-info");info.append(el("strong",p.name),el("small",p.voted?"Já votou":p.claimed?"Perfil selecionado":"Disponível"));b.append(picture,info,setIcon(el("span",undefined,"identity-mark"),p.claimed?"check":"chevron"));b.onclick=()=>claimIdentity(i);listRoot.append(b)});return;
  }
  const current=$("currentIdentity");current.replaceChildren();if(player===null)current.textContent="Votação encerrada";else current.append(participantAvatar(state.participants[player]),el("span","Você: "+state.players[player]));
- const runoff=state.round===2;syncReveal();const active=phase()==="voting",blocked=!active&&!state.winner;const banner=$("runoffNotice");banner.hidden=!runoff||!active||!!state.winner||revealing;
+ const runoff=state.round===2;syncReveal();const active=phase()==="voting",blocked=!active&&!state.winner;const banner=$("runoffNotice");banner.hidden=true;
  $("runoffDrawNote").textContent=state.tiedCount>3?state.tiedCount+" jogos empataram. Três finalistas foram sorteados.":"";
  $("gameFilters").querySelector(".search-wrap").hidden=runoff;$("category").hidden=runoff;
- document.querySelector(".vote-summary").hidden=blocked;$("chosen").hidden=blocked;$("gamesHeading").hidden=blocked;$("choices").hidden=blocked;$("gameFilters").hidden=blocked;
+ document.querySelector(".vote-summary").hidden=blocked||runoff&&!state.winner;$("chosen").hidden=blocked||runoff&&!state.winner;$("gamesHeading").hidden=blocked||runoff&&!state.winner;$("choices").hidden=blocked||runoff&&!state.winner;$("gameFilters").hidden=blocked||runoff&&!state.winner;
  if(runoff){$("query").value="";$("category").value="all";}
  $("gamesHeading").textContent=runoff?"Jogos finalistas":"Todos os jogos";$("selected").textContent=selected.size+"/"+roundLimit()+" selecionados";$("participants").textContent=state.voters+" de "+state.players.length+" votaram";$("rankingPanel").hidden=!state.winner;$("save").disabled=!active||revealing||saving||!dirty||player===null||!selected.size||!!state.winner;
  const attendance=$("attendance");attendance.replaceChildren();state.participants.forEach(p=>{const x=el("div",undefined,"person attendance-person"+(p.voted?" voted":""));x.append(participantAvatar(p),el("span",p.name),setIcon(el("span",undefined,"attendance-status"),p.voted?"check":"clock"));x.title=p.voted?"Já votou":"Aguardando voto";attendance.append(x)});
@@ -55,12 +67,13 @@ function render(){
  const list=state.games.filter(g=>(!runoff||state.finalists.includes(g.id))&&(cat==="all"||g.section===cat)&&g.name.toLowerCase().includes(q)).sort((a,b)=>runoff?state.finalists.indexOf(a.id)-state.finalists.indexOf(b.id):(b.playtime||0)-(a.playtime||0));
  const root=$("choices");root.replaceChildren();
  for(const g of list.slice(0,limit)){const card=el("button",undefined,"game vote-game");card.type="button";card.disabled=!active||revealing||!!state.winner;card.setAttribute("aria-pressed",String(selected.has(g.id)));card.onclick=()=>toggle(g.id);const img=el("img");img.alt="";img.loading="lazy";img.src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/"+g.id+"/header.jpg";img.onerror=()=>{img.onerror=null;img.src="/cover-placeholder.svg"};const body=el("div",undefined,"body");body.append(el("h3",g.name),el("small",g.section),el("span",state.winner?(state.counts[g.id]||0)+" voto(s)":"","vote-count"));if(Number.isFinite(g.playtime)){body.append(el("small",new Intl.NumberFormat("pt-BR",{maximumFractionDigits:1}).format(g.playtime/60)+" h jogadas pelo grupo"))}if(g.missingPlayers?.length){const missing=el("small","Precisa comprar: "+g.missingPlayers.map(i=>state.players[i]).join(", "));missing.style.cssText="color:var(--yellow);font-weight:700";body.append(missing);const personList=el("div",undefined,"missing-people");for(const i of g.missingPlayers){const p=state.participants[i];if(!p)continue;const chip=el("div",undefined,"person");chip.append(participantAvatar(p),el("span",p.name));personList.append(chip)}body.append(personList)}card.append(img,body,setIcon(el("span",undefined,"vote-mark"),selected.has(g.id)?"check":"plus"));root.append(card)}
- $("more").hidden=blocked||revealing||list.length<=limit;
+ $("more").hidden=blocked||runoff||revealing||list.length<=limit;
 }
 function toggle(id){if(phase()!=="voting"||revealing||saving||state?.winner)return;if(player===null){message("Selecione seu nome antes de votar.");$("identityList").querySelector("button:not(:disabled)")?.focus();return}if(selected.has(id))selected.delete(id);else{if(state.round===2){if(!state.finalists.includes(id))return;selected.clear()}else if(selected.size>=3){message("Você pode escolher até 3 jogos. Remova um para trocar.");return}selected.add(id)}dirty=true;message("Confirme seus votos para enviar.");render()}
 async function refresh(){if(loading||saving)return;loading=true;const revision=mutationVersion;try{const d=await request("state");clockOffset=d.serverNow?d.serverNow-Date.now():0;if(saving||revision!==mutationVersion)return;const changed=!state||JSON.stringify({...state,serverNow:0})!==JSON.stringify({...d,serverNow:0});const roundChanged=!!state&&(state.round||1)!==(d.round||1);state=d;if(roundChanged){dirty=false;selected=new Set(d.mine);$("query").value="";$("category").value="all";limit=60;}if(d.winner){dirty=false;selected=new Set(d.mine)}else if(!dirty)selected=new Set(d.mine);if(changed)render();else tickClock();if(d.winner)message("Votação encerrada!");else if(!dirty&&d.mine?.length)message("Votos confirmados. Aguardando os demais jogadores…");else if(!dirty)message(d.round===2?"Empate! Escolha um dos jogos finalistas.":"")}catch(e){if(revision===mutationVersion&&!saving)message("Reconectando à sala… "+e.message)}finally{loading=false}}
 $("save").onclick=async()=>{if(phase()!=="voting"||revealing||saving||player===null||state.winner||!selected.size)return;saving=true;mutationVersion++;render();try{const previousRound=state.round||1;state=await request("vote",{voter,player,round:previousRound,ids:[...selected]});selected=new Set(state.mine);dirty=false;if((state.round||1)!==previousRound){$("query").value="";$("category").value="all";limit=60;message("Empate! Escolha um dos jogos finalistas.")}else message(state.winner?"Votação encerrada!":"Votos confirmados! Você pode alterar sua escolha até o encerramento.")}catch(e){message(e.message)}finally{saving=false;render();void refresh()}};
 async function claimIdentity(candidate){if(saving||!state||state.myPlayer!==null||state.winner)return;saving=true;mutationVersion++;render();try{state=await request("claim",{voter,player:candidate});player=state.myPlayer;selected=new Set(state.mine);dirty=false;message("Nome vinculado. Escolha até três jogos.")}catch(e){message(e.message);try{state=await request("state")}catch{}}finally{saving=false;render();void refresh()}}
+$("finalConfirm").onclick=()=>{$("save").click()};
 $("restartRound").onclick=async()=>{if(saving)return;saving=true;mutationVersion++;try{state=await request("restart",{voter});clockOffset=state.serverNow-Date.now();selected=new Set();dirty=false;render()}catch(e){$("clockHint").textContent=e.message}finally{saving=false;render();void refresh()}};
 $("query").oninput=$("category").onchange=()=>{limit=60;render()};$("more").onclick=()=>{limit+=60;render()};$("copy").onclick=async()=>{try{await navigator.clipboard.writeText(location.href);message("Link copiado!")}catch{message("Copie o endereço da barra do navegador.")}};
 if(/^[a-f0-9]{32}$/.test(room)){async function poll(){try{await refresh()}finally{refreshTimer=setTimeout(poll,2000)}}void poll();window.addEventListener("focus",()=>void refresh());window.addEventListener("online",()=>void refresh());window.addEventListener("pageshow",()=>void refresh());document.addEventListener("visibilitychange",()=>{if(!document.hidden)void refresh()});}else message("Link de votação inválido.");
