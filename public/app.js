@@ -23,13 +23,14 @@ $("inlineFriends").onclick=()=>{$("navFriendsButton").click()};
 function status(s){$("status").textContent=s}
 function avatar(p){const img=node("img");img.src=p.avatarfull||p.avatar||"";img.alt="";return img}
 function reset(){version++;games=[];$("results").hidden=true}
-function drawGroup(){range.value=String(Math.max(2,group.length));updateRange();const root=$("group");root.replaceChildren();group.forEach((p,i)=>{const el=node("div",null,"person");const b=node("button","×");b.title="Remover "+p.personaname;b.onclick=()=>{group.splice(i,1);reset();drawGroup();if(i===0)loadFriends();};el.append(avatar(p),node("span",p.personaname),b);root.append(el)});drawFriends()}
+function drawGroup(){updatePlayerCount();const root=$("group");root.replaceChildren();group.forEach((p,i)=>{const el=node("div",null,"person");const b=node("button","×");b.title="Remover "+p.personaname;b.onclick=()=>{group.splice(i,1);reset();drawGroup();if(i===0)loadFriends();};el.append(avatar(p),node("span",p.personaname),b);root.append(el)});drawFriends()}
 function add(p){if(group.some(x=>x.steamid===p.steamid))return;if(group.length>=8){status("Máximo de 8 perfis.");return}group.push(p);reset();drawGroup();if(group.length===1)loadFriends()}
 async function loadFriends(){const id=group[0]?.steamid;friends=[];$("friendHint").hidden=!!id;drawFriends();if(!id)return;try{const f=await api("friends",{id});if(group[0]?.steamid!==id)return;friends=f.sort((a,b)=>Number(!!b.personastate)-Number(!!a.personastate)||a.personaname.localeCompare(b.personaname));drawFriends()}catch(e){if(group[0]?.steamid===id)$("friends").textContent="Lista indisponível. Adicione outros perfis pelo link."}}
 function drawFriends(){const root=$("friends");root.replaceChildren();const q=$("friendSearch").value.toLowerCase();friends.filter(f=>f.personaname.toLowerCase().includes(q)).forEach(f=>{const selected=group.some(p=>p.steamid===f.steamid),b=node("button",null,selected?"active":"");b.append(avatar(f),node("span",f.personaname+(selected?" ✓":"")));b.onclick=()=>{if(selected){group=group.filter(p=>p.steamid!==f.steamid);reset();drawGroup()}else add(f)};root.append(b)})}
 $("friendSearch").oninput=drawFriends;
 $("addForm").onsubmit=async e=>{e.preventDefault();try{status("Buscando perfil…");add(await api("profile",{q:$("profile").value}));$("profile").value="";status("")}catch(e){status(e.message)}};
-const rangeHead=node("div",null,"range-head"),rangeLabel=node("label","Quantidade de jogadores"),rangeValue=node("output",size+" jogadores");rangeLabel.htmlFor="playerRange";rangeValue.htmlFor="playerRange";rangeHead.append(rangeLabel,rangeValue);const range=node("input",null,"player-range");range.type="range";range.id="playerRange";range.min="2";range.max="8";range.step="1";range.value=String(size);const ticks=node("div",null,"range-ticks");for(let n=2;n<=8;n++)ticks.append(node("span",String(n)));function updateRange(){size=Number(range.value);rangeValue.textContent=size+" jogadores";range.style.setProperty("--progress",((size-2)/6*100)+"%");range.setAttribute("aria-valuetext",size+" jogadores");Array.from(ticks.children).forEach((el,i)=>el.classList.toggle("chosen",i+2===size));render()}range.oninput=updateRange;$("sizes").append(rangeHead,range,ticks);updateRange();
+function updatePlayerCount(){size=Math.max(2,group.length);$("playerCount").textContent=group.length+" "+(group.length===1?"jogador":"jogadores");render()}
+updatePlayerCount();
 function ownership(g,body){for(const [label,owned] of [["Possuem",true],["Não possuem",false]]){const people=group.filter(p=>g.owners.includes(p.steamid)===owned);if(!people.length)continue;const section=node("div",null,"ownership");section.append(node("strong",label+":"));const grid=node("div",null,"ownership-grid");grid.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 8px;margin-top:8px";for(const p of people){const row=node("div",null,"owner-row");row.style.cssText="display:flex;align-items:center;gap:6px;min-width:0;font-size:11px";const image=avatar(p);image.style.cssText="width:25px;height:25px;flex:0 0 25px;aspect-ratio:1;object-fit:cover;border-radius:5px";const name=node("span",p.personaname);name.title=p.personaname;name.style.cssText="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";row.append(image,name);grid.append(row)}section.append(grid);body.append(section)}}
 function modes(g){const c=g.caps??catalog[g.appid];if(!c)return null;return Object.entries(c).filter(([m,max])=>max>=size&&($("mode").value==="all"||m===$("mode").value))}
 function compatible(g){return (modes(g)||[]).length>0}
@@ -91,3 +92,16 @@ $("compare").onclick=async()=>{if(busy)return;if(group.length<2){status("Adicion
 const siteHeader=document.querySelector("header");
 function updateHeaderHeight(){document.documentElement.style.setProperty("--header-height",Math.ceil(siteHeader.getBoundingClientRect().height)+"px")}
 updateHeaderHeight();if(typeof ResizeObserver!=="undefined")new ResizeObserver(updateHeaderHeight).observe(siteHeader);window.addEventListener("resize",updateHeaderHeight);
+
+const panel=$("groupPanel"),expand=$("expandGroup");
+let manualExpanded=false,manualCollapsed=false,scrollPending=false;
+function syncCompact(){const sticky=panel.getBoundingClientRect().top<=1;
+ if(!sticky){manualExpanded=false;manualCollapsed=false}
+ const collapsed=manualCollapsed||(sticky&&!manualExpanded);
+ panel.classList.toggle("compact",collapsed);
+ expand.setAttribute("aria-expanded",String(!collapsed));
+ expand.textContent=collapsed?"⌄":"⌃";
+ expand.setAttribute("aria-label",collapsed?"Expandir configuração do grupo":"Recolher configuração do grupo");
+}
+expand.onclick=()=>{const was=panel.classList.contains("compact");manualExpanded=was;manualCollapsed=!was;panel.classList.toggle("compact",!was);expand.setAttribute("aria-expanded",String(was));expand.textContent=was?"⌃":"⌄";expand.setAttribute("aria-label",was?"Recolher configuração do grupo":"Expandir configuração do grupo")};
+window.addEventListener("scroll",()=>{if(!scrollPending){scrollPending=true;requestAnimationFrame(()=>{scrollPending=false;syncCompact()})}},{passive:true});syncCompact();
