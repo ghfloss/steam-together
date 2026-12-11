@@ -25,7 +25,7 @@ function syncReveal(){
  const card=el("button",undefined,"runoff-card");card.type="button";card.dataset.id=id;
  card.style.setProperty("--reveal-delay",phase()==="reveal"?(i*650)+"ms":"0ms");
  if(phase()==="reveal")card.classList.add("deal-card");
- const img=el("img");img.alt="";img.src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/"+id+"/header.jpg";img.onerror=()=>{if(!img.dataset.retry){img.dataset.retry="1";img.src="https://cdn.cloudflare.steamstatic.com/steam/apps/"+id+"/header.jpg"}else{img.onerror=null;img.src="/cover-placeholder.svg"}};
+ const img=el("img");img.alt="";const base="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/"+id+"/",urls=[base+"library_600x900.jpg","https://cdn.cloudflare.steamstatic.com/steam/apps/"+id+"/library_600x900.jpg",base+"header.jpg","https://cdn.cloudflare.steamstatic.com/steam/apps/"+id+"/header.jpg","/cover-placeholder.svg"];let attempt=0;img.onerror=()=>{attempt++;if(attempt>=urls.length){img.onerror=null;return}if(attempt>=2)img.classList.add("cover-fallback");img.src=urls[attempt]};img.src=urls[0];
  card.append(img,el("strong",g.name));card.onclick=()=>toggle(id);cards.append(card);
  });
  }
