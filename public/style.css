@@ -10,3 +10,7 @@ header{position:sticky;top:0;z-index:100;background:#101925f5;backdrop-filter:bl
 /* Keep group setup visible beneath the navigation */
 main>.panel{position:sticky;top:var(--header-height,74px);z-index:50;background:#151e2b;box-shadow:0 8px 18px #0c111a80;max-height:calc(100dvh - var(--header-height,74px) - 120px);overflow:auto;scrollbar-width:thin}
 @media(max-height:520px){main>.panel{max-height:calc(100dvh - var(--header-height,74px) - 72px)}}
+
+/* Only the group setup panel stays pinned; hide the extra navigation. */
+header{position:relative;top:auto}.top-nav{display:none}main>.panel{top:0;max-height:calc(100dvh - 120px)}
+body.friends-open .top-nav{display:block;position:fixed;top:12px;left:50%;transform:translateX(-50%);width:min(430px,calc(100vw - 32px));z-index:200}body.friends-open .top-nav>button{display:none}body.friends-open #navFriends{position:relative;top:auto;left:auto;transform:none;width:100%}
