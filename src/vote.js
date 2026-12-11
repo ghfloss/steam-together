@@ -1,6 +1,8 @@
 // Each room has isolated, persistent storage. No Steam login required to vote.
 const reply=(data,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
 const token=()=>crypto.randomUUID().replaceAll("-","");
+function randomIndex(length){const bound=Math.floor(4294967296/length)*length;let n;do{n=crypto.getRandomValues(new Uint32Array(1))[0]}while(n>=bound);return n%length}
+function drawFinalists(ids){const pool=[...ids],out=[];while(pool.length&&out.length<3)out.push(pool.splice(randomIndex(pool.length),1)[0]);return out}
 export class VoteRoom {
  constructor(ctx){this.ctx=ctx}
  async alarm(){await this.ctx.storage.deleteAll()}
@@ -30,13 +32,13 @@ export class VoteRoom {
  if(current.players.every((_,i)=>current.ballots[i]?.length)){
  const totals={};for(const ballot of Object.values(current.ballots))for(const id of ballot)totals[id]=(totals[id]||0)+1;
  const max=Math.max(...Object.values(totals)),tied=Object.keys(totals).filter(id=>totals[id]===max).sort();
- if(round===1&&tied.length>1){current.firstBallots=current.ballots;current.finalists=tied;current.round=2;current.ballots={};}
+ if(round===1&&tied.length>1){current.firstBallots=current.ballots;current.finalists=drawFinalists(tied);current.tiedCount=tied.length;current.round=2;current.ballots={};}
  else {const bound=Math.floor(4294967296/tied.length)*tied.length;let n;do{n=crypto.getRandomValues(new Uint32Array(1))[0]}while(n>=bound);current.winner={id:tied[n%tied.length],votes:max,tied,round,finishedAt:Date.now()};}
  }
  }await tx.put("room",current);return null});if(result)return reply({error:result},409);
  }
  const current=await this.ctx.storage.get("room"),counts={};for(const ids of Object.values(current.ballots))for(const id of ids)counts[id]=(counts[id]||0)+1;
- const myKey=Object.entries(current.claims||{}).find(([k,t])=>t===url.searchParams.get("voter"))?.[0];return reply({games:current.games,round:current.round||1,finalists:current.finalists||[],players:current.players,expires:current.expires,counts:current.winner?counts:{},votedBy:current.winner?Object.fromEntries(Object.keys(counts).map(id=>[id,current.players.flatMap((_,i)=>current.ballots[i]?.includes(id)?[i]:[])])):{},winner:current.winner||null,voters:Object.values(current.ballots).filter(a=>a.length).length,mine:myKey===undefined?[]:current.ballots[myKey]||[],myPlayer:myKey===undefined?null:Number(myKey),participants:current.players.map((name,i)=>({name,avatar:current.avatars?.[i]||"",claimed:!!current.claims?.[i],voted:!!current.ballots[i]?.length}))});
+ const myKey=Object.entries(current.claims||{}).find(([k,t])=>t===url.searchParams.get("voter"))?.[0];return reply({games:current.games,round:current.round||1,finalists:current.finalists||[],tiedCount:current.tiedCount||current.finalists?.length||0,players:current.players,expires:current.expires,counts:current.winner?counts:{},votedBy:current.winner?Object.fromEntries(Object.keys(counts).map(id=>[id,current.players.flatMap((_,i)=>current.ballots[i]?.includes(id)?[i]:[])])):{},winner:current.winner||null,voters:Object.values(current.ballots).filter(a=>a.length).length,mine:myKey===undefined?[]:current.ballots[myKey]||[],myPlayer:myKey===undefined?null:Number(myKey),participants:current.players.map((name,i)=>({name,avatar:current.avatars?.[i]||"",claimed:!!current.claims?.[i],voted:!!current.ballots[i]?.length}))});
  }
  return reply({error:"Rota inválida."},404);
  }
