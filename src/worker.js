@@ -71,12 +71,43 @@ async function wikiCapacity(id){
 }
 
 
+
+async function coopArchive(id){
+ const url="https://nebukam.github.io/steam-db/app/"+id+"/infos.json";
+ const r=await fetch(url,{signal:AbortSignal.timeout(8000),cf:{cacheTtl:86400,cacheEverything:true}});
+ if(!r.ok)return null;
+ const d=await r.json();if(String(d.appid)!==String(id)||!d.cooptimus)return null;
+ const x=d.cooptimus,caps={};
+ for(const [field,mode] of [["online","coop"],["local","local"],["lan","lan"]]){
+ const n=Number(x[field]);if(Number.isInteger(n)&&n>=2&&n<=1000)caps[mode]=n;
+ }
+ if(!Object.keys(caps).length)return null;
+ return {caps,source:url,sourceName:"Co-Optimus (arquivo 2021)",multiplayer:true};
+}
+async function cargoCapacity(id){
+ const u=new URL("https://www.pcgamingwiki.com/w/api.php");
+ u.search=new URLSearchParams({action:"cargoquery",format:"json",tables:"Game=G,Multiplayer=M",join_on:"G._pageName=M._pageName",fields:"G._pageName=page,M.Online_players=online,M.Online_modes=modes,M.Local_players=local,M.LAN_players=lan",where:'G.Steam_AppID HOLDS "'+id+'"',limit:"5"});
+ const r=await fetch(u,{signal:AbortSignal.timeout(8000),cf:{cacheTtl:86400,cacheEverything:true}});
+ if(!r.ok)return null;
+ const rows=(await r.json()).cargoquery||[];if(rows.length!==1)return null;
+ const x=rows[0].title||{},caps={};
+ for(const field of ["online","local","lan"]){
+ const raw=String(x[field]||"").trim();const m=raw.match(/^(?:up to\s+)?(\d{1,4})(?:\s*[-–]\s*(\d{1,4}))?$/i);
+ if(!m)continue;const n=Number(m[2]||m[1]);if(n<2)continue;
+ let mode=field;if(field==="online"){const s=String(x.modes||"");const co=/co-op|cooperative/i.test(s),pvp=/versus|competitive|pvp/i.test(s);if(co&&!pvp)mode="coop";if(pvp&&!co)mode="pvp";}
+ caps[mode]=n;
+ }
+ if(!Object.keys(caps).length)return null;
+ return {caps,source:"https://www.pcgamingwiki.com/wiki/"+encodeURIComponent(String(x.page||"").replaceAll(" ","_")),sourceName:"PCGamingWiki (Cargo)",multiplayer:true};
+}
+
 async function capacity(id){
+ let cargo=null;try{cargo=await cargoCapacity(id)}catch{}if(cargo)return cargo;
  let wiki=null,details=null;
  try{wiki=await wikiCapacity(id)}catch{}
  if(wiki&&Object.keys(wiki.caps).length)return {...wiki,sourceName:"PCGamingWiki"};
  try{details=await store(id,"english")}catch{}
- if(!details){if(!wiki)throw Error("Fontes temporariamente indisponíveis.");return {...wiki,sourceName:"PCGamingWiki"}}
+ if(!details){let archive=null;try{archive=await coopArchive(id)}catch{}if(archive)return archive;return {caps:null,multiplayer:null};}
  const categories=details.categories, caps={};
  const onlineCoop=categories.includes(38),onlinePvp=categories.includes(36);
  const multiplayer=categories.some(x=>[1,9,20,24,27,36,37,38,39,44,47,49].includes(x));
@@ -85,6 +116,7 @@ async function capacity(id){
  const matches=[...desc.matchAll(/\b(?:up to|maximum of|max(?:imum)?\.?)\s+(\d{1,3})[\s-]+players?\b|\b(\d{1,3})\s*[-–]\s*(\d{1,3})[\s-]+players?\b|\b(\d{1,3})[\s-]+player\s+(?:online\s+)?(?:co-op|cooperative|multiplayer)\b/gi)];
  const values=[...new Set(matches.map(m=>Number(m[1]||m[3]||m[4])).filter(n=>n>=2&&n<=100))];
  if(values.length===1&&onlineCoop!==onlinePvp&&!categories.some(x=>[24,37,39,47,49].includes(x)))caps[onlineCoop?"coop":"pvp"]=values[0];
+ if(!Object.keys(caps).length&&multiplayer){let archive=null;try{archive=await coopArchive(id)}catch{}if(archive)return {...archive,details:{...details,description:undefined}};}
  return {caps:Object.keys(caps).length?caps:(!multiplayer&&categories.includes(2)?{}:null),source:"https://store.steampowered.com/app/"+id+"/",sourceName:"Steam",multiplayer,details:{...details,description:undefined}};
 }
 
