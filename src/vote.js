@@ -9,7 +9,7 @@ function advance(room,now){
  if(room.phase==="waiting"&&room.players.every((_,i)=>room.claims?.[i])){room.phase="voting";room.deadline=now+30000}
  if(room.phase==="voting"&&!room.deadline)room.deadline=now+30000;
  if(room.phase==="reveal"&&now>=room.deadline){room.phase="voting";room.deadline=now+30000}
- if(room.phase==="voting"&&(now>=room.deadline||room.players.every((_,i)=>room.ballots[i]?.length))){room.phase="suspense";room.deadline=now+5000}
+ if(room.phase==="voting"&&(now>=room.deadline||room.players.every((_,i)=>room.ballots[i]?.length))){room.phase="suspense";room.deadline=now+2000}
  if(room.phase!=="suspense"||now<room.deadline)return;
  const totals={};for(const ballot of Object.values(room.ballots))for(const id of ballot)totals[id]=(totals[id]||0)+1;
  if(!Object.keys(totals).length){room.empty=true;room.phase="empty";room.deadline=null;return}
