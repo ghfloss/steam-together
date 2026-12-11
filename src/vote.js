@@ -14,14 +14,14 @@ export class VoteRoom {
  const room={games,players:x.players.map(p=>String(p).slice(0,80)),expires:Date.now()+7*86400000,ballots:{},claims:{}};
  await this.ctx.storage.put("room",room);await this.ctx.storage.setAlarm(room.expires);return reply({ok:true});
  }
- if(op==="/state"||op==="/vote"){
+ if(op==="/state"||op==="/vote"||op==="/claim"){
  const room=await this.ctx.storage.get("room");if(!room||room.expires<Date.now())return reply({error:"Sala inexistente ou expirada."},404);
- if(op==="/vote"){
+ if(op==="/vote"||op==="/claim"){
  if(req.method!=="POST")return reply({error:"Método inválido."},405);
- const x=await req.json();if(!/^[a-f0-9]{32}$/.test(x.voter||"")||!Array.isArray(x.ids)||x.ids.length>3)return reply({error:"Voto inválido."},400);
+ const x=await req.json();if(op==="/claim")x.ids=[];if(!/^[a-f0-9]{32}$/.test(x.voter||"")||!Array.isArray(x.ids)||x.ids.length>3)return reply({error:"Voto inválido."},400);
  if(!Number.isInteger(x.player)||x.player<0||x.player>=room.players.length)return reply({error:"Selecione seu nome no grupo."},400);
  const allowed=new Set(room.games.map(g=>g.id)),ids=[...new Set(x.ids.map(String))];if(ids.some(id=>!allowed.has(id)))return reply({error:"Jogo inválido."},400);
- const result=await this.ctx.storage.transaction(async tx=>{const current=await tx.get("room");if(!current||current.expires<Date.now())return "Sala expirada.";current.claims??={};const key=String(x.player);const existing=Object.entries(current.claims).find(([k,t])=>t===x.voter);if(existing&&existing[0]!==key)return "Este navegador já está vinculado a outro jogador.";if(current.claims[key]&&current.claims[key]!==x.voter)return "Este jogador já está vinculado a outro navegador.";current.claims[key]=x.voter;current.ballots[key]=ids;await tx.put("room",current);return null});if(result)return reply({error:result},409);
+ const result=await this.ctx.storage.transaction(async tx=>{const current=await tx.get("room");if(!current||current.expires<Date.now())return "Sala expirada.";current.claims??={};const key=String(x.player);const existing=Object.entries(current.claims).find(([k,t])=>t===x.voter);if(existing&&existing[0]!==key)return "Este navegador já está vinculado a outro jogador.";if(current.claims[key]&&current.claims[key]!==x.voter)return "Este jogador já está vinculado a outro navegador.";current.claims[key]=x.voter;if(op==="/vote")current.ballots[key]=ids;await tx.put("room",current);return null});if(result)return reply({error:result},409);
  }
  const current=await this.ctx.storage.get("room"),counts={};for(const ids of Object.values(current.ballots))for(const id of ids)counts[id]=(counts[id]||0)+1;
  const myKey=Object.entries(current.claims||{}).find(([k,t])=>t===url.searchParams.get("voter"))?.[0];return reply({games:current.games,players:current.players,expires:current.expires,counts,voters:Object.values(current.ballots).filter(a=>a.length).length,mine:myKey===undefined?[]:current.ballots[myKey]||[],myPlayer:myKey===undefined?null:Number(myKey),participants:current.players.map((name,i)=>({name,claimed:!!current.claims?.[i],voted:!!current.ballots[i]?.length}))});
@@ -38,9 +38,9 @@ export async function voteRoutes(req,env,owner){
  const x=await req.json(),id=token(),stub=env.VOTE_ROOMS.get(env.VOTE_ROOMS.idFromName(id));
  const response=await stub.fetch("https://room/create",{method:"POST",body:JSON.stringify(x)});if(!response.ok)return response;return reply({id,url:u.origin+"/vote.html?room="+id});
  }
- const m=u.pathname.match(/^\/api\/vote\/([a-f0-9]{32})\/(state|vote)$/);
+ const m=u.pathname.match(/^\/api\/vote\/([a-f0-9]{32})\/(state|vote|claim)$/);
  if(!m)return reply({error:"Sala inválida."},404);
- if((m[2]==="state"&&req.method!=="GET")||(m[2]==="vote"&&req.method!=="POST"))return reply({error:"Método inválido."},405);
+ if((m[2]==="state"&&req.method!=="GET")||(m[2]!=="state"&&req.method!=="POST"))return reply({error:"Método inválido."},405);
  const stub=env.VOTE_ROOMS.get(env.VOTE_ROOMS.idFromName(m[1]));
  return stub.fetch("https://room/"+m[2]+u.search,{method:req.method,body:req.method==="POST"?await req.text():undefined});
 }
