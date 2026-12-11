@@ -87,3 +87,7 @@ async function verifyMore(){
 }
 $("compare").onclick=async()=>{if(busy)return;if(group.length<2){status("Adicione pelo menos dois perfis.");return}busy=true;$("compare").disabled=true;const v=version,players=[...group];try{status("Consultando bibliotecas…");const libs=await Promise.all(players.map(async p=>{try{return await api("library",{id:p.steamid})}catch(e){throw Error(p.personaname+": "+e.message)}}));if(v!==version)return;const map=new Map;libs.forEach((lib,i)=>lib.forEach(g=>{if(!map.has(g.appid))map.set(g.appid,{appid:g.appid,name:g.name||"App "+g.appid,owners:[],playtime:0});const x=map.get(g.appid);x.owners.push(players[i].steamid);x.playtime+=g.playtime_forever||0}));games=[...map.values()];$("results").hidden=false;status("Comparação concluída.");render();void verifyMore().finally(()=>{if(v===version)void loadPrices()});void loadPrices()}catch(e){status(e.message)}finally{busy=false;$("compare").disabled=false}};
 (async()=>{try{const me=await api("me");loadSaved(me.id);if(me.id){$("login").textContent="Sair da Steam";$("login").href="/auth/logout";add(await api("profile",{q:me.id}))}}catch(e){loadSaved(null);status(e.message)}})();
+
+const siteHeader=document.querySelector("header");
+function updateHeaderHeight(){document.documentElement.style.setProperty("--header-height",Math.ceil(siteHeader.getBoundingClientRect().height)+"px")}
+updateHeaderHeight();if(typeof ResizeObserver!=="undefined")new ResizeObserver(updateHeaderHeight).observe(siteHeader);window.addEventListener("resize",updateHeaderHeight);
