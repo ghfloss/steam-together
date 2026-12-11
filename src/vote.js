@@ -1,0 +1,46 @@
+// Each room has isolated, persistent storage. No Steam login required to vote.
+const reply=(data,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
+const token=()=>crypto.randomUUID().replaceAll("-","");
+export class VoteRoom {
+ constructor(ctx){this.ctx=ctx}
+ async alarm(){await this.ctx.storage.deleteAll()}
+ async fetch(req){
+ const url=new URL(req.url),op=url.pathname;
+ if(op==="/create"&&req.method==="POST"){
+ const x=await req.json();
+ if(!Array.isArray(x.games)||!x.games.length||x.games.length>3000||!Array.isArray(x.players)||x.players.length<2||x.players.length>8)return reply({error:"Grupo ou lista inválida."},400);
+ const games=[...new Map(x.games.filter(g=>/^\d{1,10}$/.test(String(g.id))&&typeof g.name==="string").map(g=>[String(g.id),{id:String(g.id),name:g.name.slice(0,150),section:["Em comum","Falta comprar","Sugestões","Pesquisa","Não compatíveis"].includes(g.section)?g.section:"Pesquisa"}])).values()];
+ if(!games.length)return reply({error:"Nenhum jogo."},400);
+ const room={games,players:x.players.map(p=>String(p).slice(0,80)),expires:Date.now()+7*86400000,ballots:{},claims:{}};
+ await this.ctx.storage.put("room",room);await this.ctx.storage.setAlarm(room.expires);return reply({ok:true});
+ }
+ if(op==="/state"||op==="/vote"||op==="/claim"){
+ const room=await this.ctx.storage.get("room");if(!room||room.expires<Date.now())return reply({error:"Sala inexistente ou expirada."},404);
+ if(op==="/vote"||op==="/claim"){
+ if(req.method!=="POST")return reply({error:"Método inválido."},405);
+ const x=await req.json();if(op==="/claim")x.ids=[];if(!/^[a-f0-9]{32}$/.test(x.voter||"")||!Array.isArray(x.ids)||x.ids.length>3)return reply({error:"Voto inválido."},400);
+ if(!Number.isInteger(x.player)||x.player<0||x.player>=room.players.length)return reply({error:"Selecione seu nome no grupo."},400);
+ const allowed=new Set(room.games.map(g=>g.id)),ids=[...new Set(x.ids.map(String))];if(ids.some(id=>!allowed.has(id)))return reply({error:"Jogo inválido."},400);
+ const result=await this.ctx.storage.transaction(async tx=>{const current=await tx.get("room");if(!current||current.expires<Date.now())return "Sala expirada.";current.claims??={};const key=String(x.player);const existing=Object.entries(current.claims).find(([k,t])=>t===x.voter);if(existing&&existing[0]!==key)return "Este navegador já está vinculado a outro jogador.";if(current.claims[key]&&current.claims[key]!==x.voter)return "Este jogador já está vinculado a outro navegador.";current.claims[key]=x.voter;if(op==="/vote")current.ballots[key]=ids;await tx.put("room",current);return null});if(result)return reply({error:result},409);
+ }
+ const current=await this.ctx.storage.get("room"),counts={};for(const ids of Object.values(current.ballots))for(const id of ids)counts[id]=(counts[id]||0)+1;
+ const myKey=Object.entries(current.claims||{}).find(([k,t])=>t===url.searchParams.get("voter"))?.[0];return reply({games:current.games,players:current.players,expires:current.expires,counts,voters:Object.values(current.ballots).filter(a=>a.length).length,mine:myKey===undefined?[]:current.ballots[myKey]||[],myPlayer:myKey===undefined?null:Number(myKey),participants:current.players.map((name,i)=>({name,claimed:!!current.claims?.[i],voted:!!current.ballots[i]?.length}))});
+ }
+ return reply({error:"Rota inválida."},404);
+ }
+}
+export async function voteRoutes(req,env,owner){
+ const u=new URL(req.url);if(!env.VOTE_ROOMS)return reply({error:"Votação ainda não configurada."},503);
+ if(req.method==="POST"&&req.headers.get("Origin")!==u.origin)return reply({error:"Origem inválida."},403);
+ if(req.method==="POST"&&Number(req.headers.get("Content-Length")||0)>700000)return reply({error:"Lista muito grande."},413);
+ if(u.pathname==="/api/vote/create"&&req.method==="POST"){
+ if(!owner)return reply({error:"Entre com a Steam para criar a sala."},401);
+ const x=await req.json(),id=token(),stub=env.VOTE_ROOMS.get(env.VOTE_ROOMS.idFromName(id));
+ const response=await stub.fetch("https://room/create",{method:"POST",body:JSON.stringify(x)});if(!response.ok)return response;return reply({id,url:u.origin+"/vote.html?room="+id});
+ }
+ const m=u.pathname.match(/^\/api\/vote\/([a-f0-9]{32})\/(state|vote|claim)$/);
+ if(!m)return reply({error:"Sala inválida."},404);
+ if((m[2]==="state"&&req.method!=="GET")||(m[2]!=="state"&&req.method!=="POST"))return reply({error:"Método inválido."},405);
+ const stub=env.VOTE_ROOMS.get(env.VOTE_ROOMS.idFromName(m[1]));
+ return stub.fetch("https://room/"+m[2]+u.search,{method:req.method,body:req.method==="POST"?await req.text():undefined});
+}
