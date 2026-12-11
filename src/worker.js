@@ -1,3 +1,5 @@
+import {hardwareRoutes} from "./hardware.js";
+export {HardwareProfile} from "./hardware.js";
 import {voteRoutes} from "./vote.js";
 export {VoteRoom} from "./vote.js";
 const steam = "https://api.steampowered.com/";
@@ -46,7 +48,7 @@ async function store(id,language="brazilian"){
  const u=new URL("https://store.steampowered.com/api/appdetails");u.search=new URLSearchParams({appids:id,cc:"br",l:language});
  const r=await fetch(u,{signal:AbortSignal.timeout(12000),cf:{cacheTtl:3600,cacheEverything:true}});if(!r.ok)throw Error("Loja indisponível.");
  const d=(await r.json())[id];if(!d?.success)throw Error("Jogo sem informações na loja.");
- const x=d.data;return {id:Number(id),name:x.name,type:x.type,genres:(x.genres||[]).map(g=>g.description),genreIds:(x.genres||[]).map(g=>String(g.id)),header_image:x.header_image,categories:(x.categories||[]).map(c=>c.id),price:x.price_overview?.final_formatted||null,free:x.is_free,discount:x.price_overview?.discount_percent||0,description:[x.short_description,x.about_the_game,x.detailed_description].filter(Boolean).join("\n").replace(/<[^>]*>/g," ").slice(0,40000)};
+ const x=d.data;return {id:Number(id),name:x.name,type:x.type,genres:(x.genres||[]).map(g=>g.description),genreIds:(x.genres||[]).map(g=>String(g.id)),requirements:{minimum:typeof x.pc_requirements?.minimum==="string"?x.pc_requirements.minimum.slice(0,12000):"",recommended:typeof x.pc_requirements?.recommended==="string"?x.pc_requirements.recommended.slice(0,12000):""},header_image:x.header_image,categories:(x.categories||[]).map(c=>c.id),price:x.price_overview?.final_formatted||null,free:x.is_free,discount:x.price_overview?.discount_percent||0,description:[x.short_description,x.about_the_game,x.detailed_description].filter(Boolean).join("\n").replace(/<[^>]*>/g," ").slice(0,40000)};
 }
 
 async function wikiCapacity(id){
@@ -200,6 +202,7 @@ export default {async fetch(req,env,ctx){
  }
  if(p==="/auth/logout")return new Response(null,{status:302,headers:{Location:"/","Set-Cookie":"st_session=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0"}});
  if(p.startsWith("/api/vote/"))return await voteRoutes(req,env,p==="/api/vote/create"?await session(req,env):null);
+ if(p.startsWith("/api/hardware/"))return await hardwareRoutes(req,env,await session(req,env));
  if(p==="/api/me")return json({id:await session(req,env)});
  if(p==="/api/profile"){
  const id=await resolve(env,u.searchParams.get("q")||"");const [profile]=await summaries(env,[id]);if(!profile)throw Error("Perfil não encontrado.");return json(profile);
@@ -215,7 +218,7 @@ export default {async fetch(req,env,ctx){
  if(typeof d.response?.game_count!=="number")throw Error("Biblioteca privada ou indisponível.");
  return json(d.response.games||[]);
  }
- if(p==="/api/capacity"){const id=u.searchParams.get("id");if(!/^\d{1,10}$/.test(id||""))throw Error("AppID inválido.");const key=new Request(u.origin+"/cache/capacity-v7/"+id);const cached=await caches.default.match(key);if(cached)return cached;const data=await capacity(id);const response=Response.json(data,{headers:{"Cache-Control":"public, max-age="+(data.caps?86400:900)}});ctx.waitUntil(caches.default.put(key,response.clone()).catch(()=>{}));return response;}
+ if(p==="/api/capacity"){const id=u.searchParams.get("id");if(!/^\d{1,10}$/.test(id||""))throw Error("AppID inválido.");const key=new Request(u.origin+"/cache/capacity-v8/"+id);const cached=await caches.default.match(key);if(cached)return cached;const data=await capacity(id);const response=Response.json(data,{headers:{"Cache-Control":"public, max-age="+(data.caps?86400:900)}});ctx.waitUntil(caches.default.put(key,response.clone()).catch(()=>{}));return response;}
  if(p==="/api/prices"){const ids=[...new Set((u.searchParams.get("ids")||"").split(","))];if(ids.length>20||ids.some(id=>!/^\d{1,10}$/.test(id)))throw Error("AppIDs inválidos.");return json(await prices(ids));}
  if(p==="/api/discovery/candidates")return json(await discoveryCandidates());
  if(p==="/api/discovery/quality"){const id=u.searchParams.get("id");if(!/^\d{1,10}$/.test(id||""))throw Error("AppID inválido.");const key=new Request(u.origin+"/cache/discovery-quality-v1/"+id);const cached=await caches.default.match(key);if(cached)return cached;const data=await discoveryQuality(id,env);const response=Response.json(data,{headers:{"Cache-Control":"public, max-age=900"}});ctx.waitUntil(caches.default.put(key,response.clone()).catch(()=>{}));return response;}
