@@ -46,6 +46,29 @@ async function store(id){
  const d=(await r.json())[id];if(!d?.success)throw Error("Jogo sem informações na loja.");
  const x=d.data;return {id:Number(id),name:x.name,genres:(x.genres||[]).map(g=>g.description),categories:(x.categories||[]).map(c=>c.id),price:x.price_overview?.final_formatted||null,free:x.is_free,discount:x.price_overview?.discount_percent||0,description:x.short_description||""};
 }
+
+async function capacity(id){
+ const u=new URL("https://www.pcgamingwiki.com/w/api.php");
+ u.search=new URLSearchParams({action:"parse",format:"json",prop:"wikitext",redirects:"1",page:""});
+ const redirect=await fetch("https://www.pcgamingwiki.com/api/appid.php?appid="+id,{redirect:"follow",signal:AbortSignal.timeout(10000),cf:{cacheTtl:86400,cacheEverything:true}});
+ const final=new URL(redirect.url);if(final.hostname!=="www.pcgamingwiki.com"||!final.pathname.startsWith("/wiki/"))throw Error("Wiki sem jogo correspondente.");
+ const page=decodeURIComponent(final.pathname.slice(6)).replaceAll("_"," ");await redirect.body?.cancel();
+ u.searchParams.set("page",page);
+ const r=await fetch(u,{signal:AbortSignal.timeout(10000),cf:{cacheTtl:86400,cacheEverything:true}});
+ if(!r.ok)throw Error("Wiki indisponível.");
+ const w=(await r.json()).parse?.wikitext?.["*"]||"";
+ const caps={};let ambiguous=false;
+ for(const [field,mode] of [["online","online"],["local","local"]]){
+ const p=w.match(new RegExp("\\|\\s*"+field+"\\s*players\\s*=\\s*([^\\n|}]+)","i"));
+ const m=w.match(new RegExp("\\|\\s*"+field+"\\s*modes\\s*=\\s*([^\\n|}]+)","i"));
+ const raw=p?.[1]?.trim()||"";if(!/^\d{1,4}$/.test(raw)){if(raw)ambiguous=true;continue}
+ const n=Number(raw);if(n<2)continue;
+ if(mode==="local")caps.local=n;
+ else {const modes=m?.[1]||"";if(/co-op|cooperative/i.test(modes)&&!/versus|competitive|pvp/i.test(modes))caps.coop=n;else if(/versus|competitive|pvp/i.test(modes)&&!/co-op|cooperative/i.test(modes))caps.pvp=n;else caps.online=n;}
+ }
+ return {caps,source:final.href,ambiguous};
+}
+
 export default {async fetch(req,env){
  const u=new URL(req.url),p=u.pathname;
  try{
@@ -82,6 +105,7 @@ export default {async fetch(req,env){
  if(typeof d.response?.game_count!=="number")throw Error("Biblioteca privada ou indisponível.");
  return json(d.response.games||[]);
  }
+ if(p==="/api/capacity"){const id=u.searchParams.get("id");if(!/^\d{1,10}$/.test(id||""))throw Error("AppID inválido.");return json(await capacity(id));}
  if(p==="/api/game"){const id=u.searchParams.get("id");if(!/^\d{1,10}$/.test(id||""))throw Error("AppID inválido.");return json(await store(id));}
  if(p.startsWith("/api/")||p.startsWith("/auth/"))return json({error:"Rota não encontrada."},404);
  return env.ASSETS.fetch(req);
