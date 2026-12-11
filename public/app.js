@@ -14,9 +14,9 @@ for(const g of savedGroups){const row=node("div",null,"nav-entry"),b=node("butto
 if(!favorites.length)fav.append(node("p","Nenhum favorito."));
 for(const g of favorites){const row=node("div",null,"nav-entry"),a=node("a",g.name),del=node("button","×");a.href="https://store.steampowered.com/app/"+g.appid+"/";a.target="_blank";a.rel="noopener noreferrer";del.title="Remover favorito";del.onclick=()=>{toggleFavorite(g);render()};row.append(a,del);fav.append(row)}}
 function toggleFavorite(g){const id=String(g.appid);if(favorites.some(x=>String(x.appid)===id))favorites=favorites.filter(x=>String(x.appid)!==id);else favorites.push({appid:g.appid,name:g.name});persist();drawSaved()}
-function closeNav(){for(const p of document.querySelectorAll(".nav-pop"))p.hidden=true;for(const b of document.querySelectorAll("[data-nav]"))b.setAttribute("aria-expanded","false")}
-for(const b of document.querySelectorAll("[data-nav]"))b.onclick=()=>{const p=$(b.dataset.nav),open=p.hidden;closeNav();if(open){p.hidden=false;b.setAttribute("aria-expanded","true");if(b.dataset.nav==="navFriends")$("friendSearch").focus()}};
-document.addEventListener("click",e=>{if(!e.target.closest(".top-nav"))closeNav()});document.addEventListener("keydown",e=>{if(e.key==="Escape")closeNav()});
+function closeNav(){document.body.classList.remove("friends-open");for(const p of document.querySelectorAll(".nav-pop"))p.hidden=true;for(const b of document.querySelectorAll("[data-nav]"))b.setAttribute("aria-expanded","false")}
+for(const b of document.querySelectorAll("[data-nav]"))b.onclick=()=>{const p=$(b.dataset.nav),open=p.hidden;closeNav();if(open){if(b.dataset.nav==="navFriends")document.body.classList.add("friends-open");p.hidden=false;b.setAttribute("aria-expanded","true");if(b.dataset.nav==="navFriends")$("friendSearch").focus()}};
+document.addEventListener("click",e=>{if(!e.target.closest(".top-nav")&&!e.target.closest("#inlineFriends"))closeNav()});document.addEventListener("keydown",e=>{if(e.key==="Escape")closeNav()});
 $("saveGroup").onclick=()=>{if(group.length<2){$("groupMessage").textContent="Selecione pelo menos dois jogadores.";return}const name=$("groupName").value.trim();if(!name){$("groupMessage").textContent="Digite um nome.";return}const entry={name,players:group.map(p=>p.steamid)};savedGroups=savedGroups.filter(g=>g.name!==name);savedGroups.push(entry);$("groupMessage").textContent=persist()?"Grupo salvo.":"Não foi possível salvar.";$("groupName").value="";drawSaved()};
 $("inlineFriends").onclick=()=>{$("navFriendsButton").click()};
 
