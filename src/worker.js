@@ -1,3 +1,5 @@
+import {voteRoutes} from "./vote.js";
+export {VoteRoom} from "./vote.js";
 const steam = "https://api.steampowered.com/";
 const openid = "https://steamcommunity.com/openid/login";
 const json = (data,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
@@ -176,6 +178,7 @@ export default {async fetch(req,env,ctx){
  return new Response(null,{status:302,headers});
  }
  if(p==="/auth/logout")return new Response(null,{status:302,headers:{Location:"/","Set-Cookie":"st_session=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0"}});
+ if(p.startsWith("/api/vote/"))return await voteRoutes(req,env,p==="/api/vote/create"?await session(req,env):null);
  if(p==="/api/me")return json({id:await session(req,env)});
  if(p==="/api/profile"){
  const id=await resolve(env,u.searchParams.get("q")||"");const [profile]=await summaries(env,[id]);if(!profile)throw Error("Perfil não encontrado.");return json(profile);
