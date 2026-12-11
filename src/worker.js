@@ -150,6 +150,24 @@ async function capacity(id){
  return {caps:Object.keys(caps).length?caps:(!multiplayer&&categories.includes(2)?{}:null),source:"https://store.steampowered.com/app/"+id+"/",sourceName:"Steam",multiplayer,details:{...details,description:undefined}};
 }
 
+async function discoveryCandidates(){
+ const feeds=await Promise.allSettled([
+ fetch("https://store.steampowered.com/api/featuredcategories?cc=br&l=english",{signal:AbortSignal.timeout(10000),cf:{cacheEverything:true,cacheTtl:1800}}).then(async r=>{if(!r.ok)throw Error("Loja indisponível");const d=await r.json();return ["top_sellers","new_releases","specials"].flatMap(k=>(d[k]?.items||[]).map(g=>g.id))}),
+ fetch("https://store.steampowered.com/search/results/?query=&start=0&count=60&dynamic_data=&sort_by=_ASC&filter=topsellers&category1=998&category2=38&infinite=1&cc=br&l=english",{signal:AbortSignal.timeout(10000),cf:{cacheEverything:true,cacheTtl:1800}}).then(async r=>{if(!r.ok)throw Error("Busca indisponível");const d=await r.json();return [...String(d.results_html||"").matchAll(/data-ds-appid="(\d+)"/g)].map(m=>m[1])})
+ ]);return [...new Set(feeds.flatMap(x=>x.status==="fulfilled"?x.value:[]).map(String).filter(id=>/^\d{1,10}$/.test(id)))].slice(0,80)
+}
+async function discoveryQuality(id,env){
+ const reviewUrl="https://store.steampowered.com/appreviews/"+id+"?json=1&language=all&purchase_type=all&filter=all&num_per_page=0";
+ const recentUrl="https://store.steampowered.com/appreviews/"+id+"?json=1&language=all&purchase_type=all&filter=recent&day_range=30&num_per_page=0";
+ const get=async url=>{const r=await fetch(url,{signal:AbortSignal.timeout(10000),cf:{cacheEverything:true,cacheTtl:3600}});if(!r.ok)throw Error("Dados indisponíveis");return r.json()};
+ const [all,recent,activity]=await Promise.allSettled([get(reviewUrl),get(recentUrl),api(env,"ISteamUserStats/GetNumberOfCurrentPlayers/v1/",{appid:id})]);
+ const q=all.status==="fulfilled"&&all.value.success===1?all.value.query_summary:null;
+ if(!q||!Number.isFinite(q.total_reviews)||q.total_reviews<=0)return {positive:null,reviews:0,players:null,recentReviews:null};
+ const rq=recent.status==="fulfilled"&&recent.value.success===1?recent.value.query_summary:null;
+ const a=activity.status==="fulfilled"?activity.value?.response:null;
+ return {positive:Math.round(100*q.total_positive/q.total_reviews),reviews:q.total_reviews,players:a?.result===1&&Number.isFinite(a.player_count)?a.player_count:null,recentReviews:Number.isFinite(rq?.total_reviews)?rq.total_reviews:null}
+}
+
 async function prices(ids){
  const u=new URL("https://store.steampowered.com/api/appdetails");
  u.search=new URLSearchParams({appids:ids.join(","),cc:"br",l:"brazilian",filters:"price_overview"});
@@ -199,6 +217,8 @@ export default {async fetch(req,env,ctx){
  }
  if(p==="/api/capacity"){const id=u.searchParams.get("id");if(!/^\d{1,10}$/.test(id||""))throw Error("AppID inválido.");const key=new Request(u.origin+"/cache/capacity-v7/"+id);const cached=await caches.default.match(key);if(cached)return cached;const data=await capacity(id);const response=Response.json(data,{headers:{"Cache-Control":"public, max-age="+(data.caps?86400:900)}});ctx.waitUntil(caches.default.put(key,response.clone()).catch(()=>{}));return response;}
  if(p==="/api/prices"){const ids=[...new Set((u.searchParams.get("ids")||"").split(","))];if(ids.length>20||ids.some(id=>!/^\d{1,10}$/.test(id)))throw Error("AppIDs inválidos.");return json(await prices(ids));}
+ if(p==="/api/discovery/candidates")return json(await discoveryCandidates());
+ if(p==="/api/discovery/quality"){const id=u.searchParams.get("id");if(!/^\d{1,10}$/.test(id||""))throw Error("AppID inválido.");const key=new Request(u.origin+"/cache/discovery-quality-v1/"+id);const cached=await caches.default.match(key);if(cached)return cached;const data=await discoveryQuality(id,env);const response=Response.json(data,{headers:{"Cache-Control":"public, max-age=900"}});ctx.waitUntil(caches.default.put(key,response.clone()).catch(()=>{}));return response;}
  if(p==="/api/game"){const id=u.searchParams.get("id");if(!/^\d{1,10}$/.test(id||""))throw Error("AppID inválido.");return json(await store(id));}
  if(p.startsWith("/api/")||p.startsWith("/auth/"))return json({error:"Rota não encontrada."},404);
  return env.ASSETS.fetch(req);
