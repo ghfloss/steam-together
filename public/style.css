@@ -96,3 +96,30 @@ body{background:radial-gradient(ellipse at 50% -150px,#243e59 0,transparent 730p
 .dashboard .filters{margin:16px 0 24px}
 .dashboard #games>section>h2{font-size:17px;font-weight:700}
 @media(max-width:700px){.dashboard #compare{width:100%;margin:4px 0 0}.dashboard .results-heading{align-items:flex-start;flex-direction:column;gap:12px;margin-top:25px}.dashboard .results-heading .share-vote{max-width:none;width:100%;justify-content:flex-start}.dashboard .results-heading .share-vote>button:first-child{width:100%}.dashboard .stat{padding:10px}.dashboard .stat strong{font-size:20px}.dashboard .stat-description{font-size:9px}.dashboard .results-heading h2,.dashboard .library-heading h2{font-size:21px}.dashboard .affinity-heading{align-items:flex-start}.dashboard .setup-heading h2{gap:7px}.dashboard #addForm{flex-wrap:wrap}.dashboard #addForm input{flex-basis:100%}}
+
+/* Refined library surfaces — understated status accents, no card outlines */
+.dashboard #games .game,.dashboard #games .game.ok,.dashboard #games .game.missing{border:0;background:#15212e;border-radius:12px;box-shadow:0 3px 12px #00000020;transition:background .18s,box-shadow .18s,transform .18s}
+.dashboard #games .game:hover{background:#192735;box-shadow:0 8px 24px #00000035;transform:translateY(-2px)}
+.dashboard #games .game>img{border:0;border-radius:12px 12px 0 0}
+.dashboard #games .game .body{padding:16px;gap:8px}
+.dashboard #games .game .flag:not(:empty){background:#ffffff08;border:0;padding:5px 8px;font-weight:600}
+.dashboard #games .game.ok .flag{color:#a5ddc5;background:#83cfb214}
+.dashboard #games .game.missing .flag{color:#e6c98c;background:#e6c98c12}
+.dashboard #games .capacity-mode{border:0!important;background:#ffffff09!important;color:#b4c4d4!important}
+.dashboard #games .capacity-mode strong{color:#a5ddc5}
+.dashboard #games .ownership{border-top:1px solid #ffffff0c}
+.dashboard #games .game .body>a.button{border:0;border-radius:8px;box-shadow:none;background:#2b4055;color:#deebf7;min-height:42px}
+.dashboard #games .game.ok .body>a.button{background:#a4dfc4;color:#123b2d;font-weight:700}
+.dashboard #games .game.ok .body>a.button:hover{background:#bcebd5}
+.dashboard #games .game.missing .body>a.button{background:#e3cd9d;color:#3b3020}
+.dashboard #games .game.missing .body>a.button:hover{background:#efddb6}
+.dashboard #games .favorite-toggle{color:#b3bdcc}
+.dashboard #games .favorite-toggle:has(.is-filled){color:#e6a4b8}
+.dashboard #affinityList .affinity-row{border:0;background:#15212e;box-shadow:0 3px 12px #00000020}
+.dashboard #affinityList .affinity-row>img{border:0}
+.dashboard #affinityList .affinity-row:not(.needs-copy) .affinity-action{border:0;background:#a4dfc4;color:#123b2d}
+.dashboard #affinityList .affinity-row:not(.needs-copy) .affinity-action:hover{background:#bcebd5}
+.dashboard #affinityList .needs-copy .affinity-action{border:0;background:#e3cd9d;color:#3b3020}
+.dashboard #games .game a:focus-visible,.dashboard #affinityList a:focus-visible{outline:2px solid #bdebd6;outline-offset:3px}
+@media(max-width:600px){.dashboard #games .game .body{padding:11px;gap:6px}}
+@media(prefers-reduced-motion:reduce){.dashboard #games .game{transition:none}.dashboard #games .game:hover{transform:none}}
